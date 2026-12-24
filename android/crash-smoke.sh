@@ -22,6 +22,11 @@ adb install -r "$1"
 for _ in $(seq 1 30); do adb shell ping -c 1 -W 2 keyboardheroes.com.tr 2>&1 | grep -q '^PING' && break; sleep 2; done
 adb shell am start -W -n "$app/.MainActivity"
 expect launcher 'KEYBOARD HEROES'
+# The phone is upright; the app must open sideways from its first screen.
+turn=$(screen | grep -oE 'rotation="[0-9]"' | head -1)
+echo "$turn"
+case "$turn" in 'rotation="1"'|'rotation="3"') ;; *) echo "FAIL the app opened upright"; exit 1;; esac
+echo "PASS opens in landscape"
 before=$(adb shell pidof "$app" | tr -d '\r')
 renderer=$(adb shell ps -A -o PID,NAME | grep -E 'webview.*sandboxed_process' | awk '{print $1}' | head -1)
 echo "app $before renderer $renderer"
