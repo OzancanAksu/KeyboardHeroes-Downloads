@@ -1,6 +1,5 @@
-# Keyboard Heroes Android v4.33.0 — tek uygulama, tek sürüm
+# Keyboard Heroes Android v4.33.1 — yatay açılış
 
-- Uygulama ve oyun artık aynı sürüm numarasını taşır; tüm güncellemeler aynı yerden gelir.
-- Oyun içeriği güncellemeleri için yeni APK gerekmez.
-- Android versionName `4.33.0`, versionCode `24`; önceki sürümlerle aynı kalıcı imza anahtarı kullanılır, üzerine kurulur, hesap ve kayıtlar silinmez.
-- Yayın dosyası `KeyboardHeroes-Android-v4.33.0.apk`.
+- Uygulama açılış ve giriş ekranından itibaren her zaman yatay çalışır. Telefonu iki yana da çevirebilirsin.
+- Android versionName `4.33.1`, versionCode `25`; önceki sürümlerle aynı kalıcı imza anahtarı kullanılır, üzerine kurulur, hesap ve kayıtlar silinmez.
+- Yayın dosyası `KeyboardHeroes-Android-v4.33.1.apk`.

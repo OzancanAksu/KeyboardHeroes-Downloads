@@ -6,7 +6,6 @@ import android.app.AlertDialog;
 import android.app.ApplicationExitInfo;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -29,7 +28,7 @@ import android.widget.Toast;
 public final class MainActivity extends Activity {
     private static final String BASE = "https://keyboardheroes.com.tr";
     private static final String HOST = "keyboardheroes.com.tr";
-    private static final String APP_VERSION = "4.33.0";
+    private static final String APP_VERSION = "4.33.1";
     private static final String LAUNCHER = BASE + "/android-launcher";
     private WebView browser;
     private ApkUpdater apkUpdater;
@@ -98,14 +97,12 @@ public final class MainActivity extends Activity {
                 if ("/play".equals(path)) {
                     inGame = true;
                     inCombat = false;
-                    // Phone and tablet menus must remain naturally oriented and
-                    // scrollable. Combat alone requests landscape fullscreen.
-                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                    // The manifest keeps the whole app in landscape. Menus keep the
+                    // system bars so the keyboard can resize them; combat hides them.
                     applyImmersive(false);
                 } else if ("/android-launcher".equals(path) || "/android-launcher.html".equals(path)) {
                     inGame = false;
                     inCombat = false;
-                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                     applyImmersive(false);
                     launcherReady();
                     apkUpdater.checkOnLauncher(false);
@@ -226,7 +223,6 @@ public final class MainActivity extends Activity {
         if (browser == null) return;
         inGame = false;
         inCombat = false;
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         applyImmersive(false);
         browser.loadUrl(LAUNCHER + "?apk=" + APP_VERSION);
     }
@@ -252,13 +248,11 @@ public final class MainActivity extends Activity {
                 } else if ("game-landscape".equals(value)) {
                     if ("/play".equals(path) && !inCombat) {
                         inCombat = true;
-                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                         applyImmersive(true);
                     }
                 } else if ("game-menu".equals(value)) {
                     if ("/play".equals(path) && inCombat) {
                         inCombat = false;
-                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                         applyImmersive(false);
                     }
                 } else if ("back-to-launcher".equals(value)) {
