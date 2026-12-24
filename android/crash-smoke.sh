@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Kills the WebView page and then the app itself on an emulator. The app must
+# reopen the launcher after the first and name the reason after the second.
+set -euo pipefail
+app=tr.com.keyboardheroes.tablet
+mkdir -p screens
+adb root >/dev/null; sleep 3; adb wait-for-device
+for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$s" 0; done
+screen() { adb shell 'uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml' || true; }
+expect() {
+  for _ in $(seq 1 25); do
+    if screen | grep -qE "$2"; then adb exec-out screencap -p > "screens/$1.png"; echo "PASS $1"; return; fi
+    sleep 2
+  done
+  adb exec-out screencap -p > "screens/$1-failed.png"; echo "FAIL $1"
+  screen | grep -oE 'text="[^"]+"' | head -40 || true
+  adb logcat -d | grep -iE 'AndroidRuntime|chromium|keyboardheroes|ActivityManager: (Process|Killing)' | tail -50 || true
+  exit 1
+}
+adb install -r "$1"
+adb shell am start -W -n "$app/.MainActivity"
+expect launcher 'KEYBOARD HEROES'
+before=$(adb shell pidof "$app" | tr -d '\r')
+renderer=$(adb shell ps -A -o PID,NAME | grep -E 'webview.*sandboxed_process' | awk '{print $1}' | head -1)
+echo "app $before renderer $renderer"
+test -n "$renderer"
+adb shell kill -9 "$renderer"
+sleep 4
+after=$(adb shell pidof "$app" | tr -d '\r')
+test "$before" = "$after" || { echo "FAIL the app process died with its page"; exit 1; }
+expect page-lost-launcher-back 'KEYBOARD HEROES'
+# A native crash cannot be caught. The next start explains it once.
+adb shell kill -SEGV "$after"
+sleep 4
+adb shell am start -W -n "$app/.MainActivity"
+expect native-crash-explained 'Oyun geçen sefer kapandı'

@@ -1,7 +1,9 @@
 package tr.com.keyboardheroes.tablet;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
+import android.app.ApplicationExitInfo;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
@@ -11,8 +13,10 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -25,7 +29,7 @@ import android.widget.Toast;
 public final class MainActivity extends Activity {
     private static final String BASE = "https://keyboardheroes.com.tr";
     private static final String HOST = "keyboardheroes.com.tr";
-    private static final String APP_VERSION = "1.0.1";
+    private static final String APP_VERSION = "3.2.1";
     private static final String LAUNCHER = BASE + "/android-launcher";
     private WebView browser;
     private ApkUpdater apkUpdater;
@@ -107,6 +111,12 @@ public final class MainActivity extends Activity {
                     apkUpdater.checkOnLauncher(false);
                 }
             }
+            // Android ends the whole app when this is not handled. Page memory is
+            // lost either way, but the player lands on the launcher, not outside.
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                restartAfterRendererLoss(view, detail.didCrash());
+                return true;
+            }
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
                 if (request.isForMainFrame() && response.getStatusCode() == 401
                         && "/play".equals(request.getUrl().getPath())) {
@@ -124,6 +134,7 @@ public final class MainActivity extends Activity {
             }
         });
         // A restored pre-upgrade WebView snapshot would resurrect obsolete menus.
+        reportLastExit();
         if (state != null && !nativeVersionChanged) {
             browser.restoreState(state);
         } else {
@@ -131,7 +142,63 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void restartAfterRendererLoss(WebView view, boolean crashed) {
+        if (view != browser) return;
+        // A dead WebView may only be removed and destroyed.
+        apkUpdater.close();
+        browser = null;
+        if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+        view.destroy();
+        Toast.makeText(getApplicationContext(), crashed
+                ? "Oyun ekranı çöktü, yeniden açılıyor."
+                : "Telefonun belleği doldu, oyun yeniden açılıyor.", Toast.LENGTH_LONG).show();
+        if (isFinishing() || isDestroyed()) return;
+        finish();
+        startActivity(new Intent(this, MainActivity.class));
+    }
+
+    // Says once why Android closed the app last time. Nothing is sent anywhere.
+    private void reportLastExit() {
+        if (Build.VERSION.SDK_INT < 30) return;
+        try {
+            ActivityManager manager = getSystemService(ActivityManager.class);
+            java.util.List<ApplicationExitInfo> exits =
+                    manager.getHistoricalProcessExitReasons(getPackageName(), 0, 5);
+            android.content.SharedPreferences seen = getSharedPreferences("kh_exit", MODE_PRIVATE);
+            boolean firstStart = !seen.contains("time");
+            long before = seen.getLong("time", 0), newest = before;
+            ApplicationExitInfo shown = null;
+            for (ApplicationExitInfo exit : exits) {
+                newest = Math.max(newest, exit.getTimestamp());
+                if (shown == null && exit.getTimestamp() > before && exitText(exit.getReason()) != null
+                        && getPackageName().equals(exit.getProcessName())) shown = exit;
+            }
+            seen.edit().putLong("time", newest).apply();
+            // The first start of this version only remembers older exits.
+            if (shown == null || firstStart) return;
+            new AlertDialog.Builder(this).setTitle("Oyun geçen sefer kapandı")
+                    .setMessage("Neden: " + exitText(shown.getReason())
+                            + "\nKod: " + shown.getReason() + "/" + shown.getStatus()
+                            + " · " + shown.getRss() / 1024 + " MB")
+                    .setPositiveButton("Tamam", null).show();
+        } catch (RuntimeException ignored) {
+            // Diagnostics must never stop the game from opening.
+        }
+    }
+
+    private static String exitText(int reason) {
+        switch (reason) {
+            case ApplicationExitInfo.REASON_LOW_MEMORY: return "telefonun belleği doldu";
+            case ApplicationExitInfo.REASON_CRASH_NATIVE: return "ekran kartı veya sistem bileşeni çöktü";
+            case ApplicationExitInfo.REASON_CRASH: return "uygulama hatası";
+            case ApplicationExitInfo.REASON_ANR: return "uygulama yanıt vermedi";
+            default: return null;
+        }
+    }
+
     private void launcherReady() {
+        if (browser == null) return;
+
         browser.evaluateJavascript("(function(){"
                 + "if(window.khLauncher){window.khLauncher.setNativeVersion('"+APP_VERSION+"');"
                 + "window.khLauncher.setUpdate('ready',100,'Android telefon/tablet sürümü hazır · oyun verileri sunucudan yüklenir');}"
@@ -156,6 +223,7 @@ public final class MainActivity extends Activity {
     }
 
     private void openLauncher() {
+        if (browser == null) return;
         inGame = false;
         inCombat = false;
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
@@ -164,7 +232,7 @@ public final class MainActivity extends Activity {
     }
 
     private void launchGame() {
-        if (inGame) return;
+        if (inGame || browser == null) return;
         // Fetch updated competitive/reconnect game entry on each native release.
         browser.loadUrl(BASE + "/play?apk=" + APP_VERSION);
     }
@@ -232,7 +300,7 @@ public final class MainActivity extends Activity {
         applyImmersive(inCombat);
     }
     @Override protected void onSaveInstanceState(Bundle bundle) {
-        browser.saveState(bundle);
+        if (browser != null) browser.saveState(bundle);
         super.onSaveInstanceState(bundle);
     }
     @Override protected void onResume() {
@@ -241,8 +309,10 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         if (apkUpdater != null) apkUpdater.close();
-        browser.removeJavascriptInterface("KeyboardHeroesAndroid");
-        browser.destroy();
+        if (browser != null) {
+            browser.removeJavascriptInterface("KeyboardHeroesAndroid");
+            browser.destroy();
+        }
         super.onDestroy();
     }
 }

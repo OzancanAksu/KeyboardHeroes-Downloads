@@ -1,8 +1,6 @@
-# Keyboard Heroes Android v3.2.0 — kalıcı imzalı güncelleme
+# Keyboard Heroes Android v3.2.1 — kapanma sorununa karşı güncelleme
 
-- Yeni Korku Hançeri ve Boks Eldiveni aynı oyun sunucusunda Windows ile birlikte çalışır.
-- Android paket kimliği değişmez: `tr.com.keyboardheroes.tablet`.
-- Android versionName `3.2.0`, versionCode `22`; önceki v3.1.0 ile **aynı kalıcı PKCS12 özel imzalama anahtarı** kullanılır.
-- Q1/Q2 yetenekleri, özgün çift silah çizimleri, görünmezlik, çılgınlık, yumruk animasyonları, geri atılma/şifa efektleri.
-- Gerçek hesaplar, istatistikler, kayıtlı buildler ve protokol 2.2.7 korunur.
-- Yayın dosyası `KeyboardHeroes-Android-v3.2.0.apk`. APK imza doğrulaması ve SHA-256 kontrolü geçmeden yayınlanmaz.
+- Oyun ekranı çökerse veya telefonun belleği dolarsa uygulama kapanmaz, oyunu kendisi yeniden açar.
+- Uygulama yine de kapanırsa bir sonraki açılışta nedenini kısa bir pencerede söyler (Android 11 ve üstü). Bu bilgi hiçbir yere gönderilmez.
+- Android versionName `3.2.1`, versionCode `23`; önceki v3.2.0 ile aynı kalıcı imza anahtarı kullanılır, üzerine kurulur, hesap ve kayıtlar silinmez.
+- Yayın dosyası `KeyboardHeroes-Android-v3.2.1.apk`.
