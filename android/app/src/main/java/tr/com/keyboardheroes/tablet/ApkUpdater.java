@@ -120,7 +120,7 @@ final class ApkUpdater {
         if (checking || (!forced && System.currentTimeMillis()
                 - prefs.getLong("last_check", 0) < CHECK_INTERVAL)) return;
         checking = true;
-        strip("checking", 0, "Android APK güncellemeleri kontrol ediliyor…");
+        strip("checking", 0, "Güncellemeler kontrol ediliyor…");
         new Thread(() -> {
             Release found = null;
             boolean success = false;
@@ -141,7 +141,7 @@ final class ApkUpdater {
                     if (onLauncher()) showOffer(result);
                 } else {
                     strip(ok ? "ready" : "error", ok ? 100 : 0,
-                            ok ? "APK sürümün güncel · oyun verileri sunucudan yüklenir"
+                            ok ? "" // The page then shows the one live version.
                                : "Güncelleme kontrol edilemedi · oyun oynanabilir");
                 }
             });
@@ -235,7 +235,7 @@ final class ApkUpdater {
     private void showOffer(Release release) {
         if (!onLauncher() || offered || installing) return;
         offered = true;
-        strip("available", 0, "Yeni Android sürümü: v" + release.version);
+        strip("available", 0, "Yeni sürüm: v" + release.version);
         String warning = betaChannel
                 ? "\n\nBeta APK'lar farklı geliştirme anahtarlarıyla imzalanabilir."
                 + " Android imza uyuşmazlığı bildirirse önce eski betayı kaldırıp yenisini kurman gerekir."
@@ -266,7 +266,7 @@ final class ApkUpdater {
                     .putString("digest", release.digest)
                     .putString("version", release.version)
                     .putLong("size", release.size).apply();
-            strip("checking", 1, "APK indiriliyor…");
+            strip("checking", 1, "Yeni sürüm indiriliyor…");
             pollDownload();
         } catch (Exception e) {
             strip("error", 0, "APK indirmesi başlatılamadı");
@@ -298,7 +298,7 @@ final class ApkUpdater {
                 long total = c.getLong(c.getColumnIndexOrThrow(
                         DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
                 int percent = total > 0 ? (int) Math.min(99, 100 * done / total) : 0;
-                strip("checking", percent, "APK indiriliyor… %" + percent);
+                strip("checking", percent, "Yeni sürüm indiriliyor… %" + percent);
             } catch (Exception e) {
                 fail("İndirme durumu alınamadı"); return;
             }
@@ -313,7 +313,7 @@ final class ApkUpdater {
         final String expected = prefs.getString("digest", "");
         final long size = prefs.getLong("size", -1);
         final String version = prefs.getString("version", "");
-        strip("checking", 99, "APK güvenliği doğrulanıyor…");
+        strip("checking", 99, "Yeni sürüm doğrulanıyor…");
         new Thread(() -> {
             boolean valid = false;
             try {
@@ -351,7 +351,7 @@ final class ApkUpdater {
                 verifying = false;
                 if (closed) return;
                 if (!verified) { fail("APK doğrulaması başarısız. Kurulum engellendi."); return; }
-                strip("ready", 100, "APK doğrulandı · Android kurulum onayı bekleniyor");
+                strip("ready", 100, "Yeni sürüm doğrulandı · Android kurulum onayı bekleniyor");
                 if (onLauncher()) offerInstall();
             });
         }, "kh-apk-verify").start();
@@ -395,7 +395,7 @@ final class ApkUpdater {
             // The OS checks APK signing identity and asks the user before replacing the app.
             activity.startActivity(intent);
             // Keep verified download available if the user cancels the Android installer.
-            strip("ready", 100, "APK indirildi · kurulum onayını tamamla");
+            strip("ready", 100, "Yeni sürüm indirildi · kurulum onayını tamamla");
         } catch (Exception e) {
             fail("Android APK yükleyicisi açılamadı");
         }

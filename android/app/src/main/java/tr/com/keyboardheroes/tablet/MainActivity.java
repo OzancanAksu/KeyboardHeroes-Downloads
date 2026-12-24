@@ -29,7 +29,7 @@ import android.widget.Toast;
 public final class MainActivity extends Activity {
     private static final String BASE = "https://keyboardheroes.com.tr";
     private static final String HOST = "keyboardheroes.com.tr";
-    private static final String APP_VERSION = "3.2.1";
+    private static final String APP_VERSION = "4.33.0";
     private static final String LAUNCHER = BASE + "/android-launcher";
     private WebView browser;
     private ApkUpdater apkUpdater;
@@ -201,11 +201,11 @@ public final class MainActivity extends Activity {
 
         browser.evaluateJavascript("(function(){"
                 + "if(window.khLauncher){window.khLauncher.setNativeVersion('"+APP_VERSION+"');"
-                + "window.khLauncher.setUpdate('ready',100,'Android telefon/tablet sürümü hazır · oyun verileri sunucudan yüklenir');}"
+                + "window.khLauncher.setUpdate('ready',100);}"
                 + "var strip=document.querySelector('.update-strip');"
                 + "if(strip&&!document.getElementById('kh-native-update-check')){"
                 + "var btn=document.createElement('button');btn.id='kh-native-update-check';"
-                + "btn.type='button';btn.className='pill';btn.textContent='APK GÜNCELLEMESİNİ KONTROL ET';"
+                + "btn.type='button';btn.className='pill';btn.textContent='GÜNCELLEMELERİ KONTROL ET';"
                 + "btn.onclick=function(){window.KeyboardHeroesAndroid.postMessage('launcher-check-update')};"
                 + "strip.appendChild(btn);}"
                 + "})()", null);

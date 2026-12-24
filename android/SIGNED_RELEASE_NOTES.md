@@ -1,6 +1,6 @@
-# Keyboard Heroes Android v3.2.1 — kapanma sorununa karşı güncelleme
+# Keyboard Heroes Android v4.33.0 — tek uygulama, tek sürüm
 
-- Oyun ekranı çökerse veya telefonun belleği dolarsa uygulama kapanmaz, oyunu kendisi yeniden açar.
-- Uygulama yine de kapanırsa bir sonraki açılışta nedenini kısa bir pencerede söyler (Android 11 ve üstü). Bu bilgi hiçbir yere gönderilmez.
-- Android versionName `3.2.1`, versionCode `23`; önceki v3.2.0 ile aynı kalıcı imza anahtarı kullanılır, üzerine kurulur, hesap ve kayıtlar silinmez.
-- Yayın dosyası `KeyboardHeroes-Android-v3.2.1.apk`.
+- Uygulama ve oyun artık aynı sürüm numarasını taşır; tüm güncellemeler aynı yerden gelir.
+- Oyun içeriği güncellemeleri için yeni APK gerekmez.
+- Android versionName `4.33.0`, versionCode `24`; önceki sürümlerle aynı kalıcı imza anahtarı kullanılır, üzerine kurulur, hesap ve kayıtlar silinmez.
+- Yayın dosyası `KeyboardHeroes-Android-v4.33.0.apk`.
