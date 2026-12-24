@@ -21,20 +21,20 @@ jobs:
           if [ -z "$SDKMANAGER" ]; then SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"; fi
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
       - name: Build developer-only debug package
-        run: gradle --no-daemon --project-dir android :app:assembleDebug
+        run: gradle --no-daemon --project-dir android :app:assembleSiteDebug
       - name: Validate debug artifact without publishing
         shell: bash
         run: |
           set -euo pipefail
-          file="android/app/build/outputs/apk/debug/app-debug.apk"
+          file="android/app/build/outputs/apk/site/debug/app-site-debug.apk"
           test -s "$file"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --min-sdk-version 26 "$file"
       - uses: actions/upload-artifact@v4
         with:
           name: KeyboardHeroes-Android-v1.0.1-Debug-QA-ONLY
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/site/debug/app-site-debug.apk

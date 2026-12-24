@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="app_name" translatable="false">Keyboard Heroes</string>
+ <string name="loading">Entering the arena…</string>
+ <string name="offline_title">No connection</string>
+ <string name="offline_message">Keyboard Heroes is played online. Check your internet connection and try again.</string>
+ <string name="retry">Try again</string>
+ <string name="sign_in_first">Sign in first.</string>
+ <string name="leave_title">Leave the arena</string>
+ <string name="leave_message">Do you want to leave the match in progress?</string>
+ <string name="exit_message">Close the app?</string>
+ <string name="cancel">Cancel</string>
+ <string name="exit">Leave</string>
+</resources>

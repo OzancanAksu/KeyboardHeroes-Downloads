@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="loading">Arena wird geladen…</string>
+ <string name="offline_title">Keine Verbindung</string>
+ <string name="offline_message">Keyboard Heroes wird online gespielt. Prüfe deine Internetverbindung und versuche es erneut.</string>
+ <string name="retry">Erneut versuchen</string>
+ <string name="sign_in_first">Melde dich zuerst an.</string>
+ <string name="leave_title">Arena verlassen</string>
+ <string name="leave_message">Möchtest du das laufende Spiel verlassen?</string>
+ <string name="exit_message">App schließen?</string>
+ <string name="cancel">Abbrechen</string>
+ <string name="exit">Verlassen</string>
+</resources>

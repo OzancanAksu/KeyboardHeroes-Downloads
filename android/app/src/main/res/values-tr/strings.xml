@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="loading">Arenaya giriliyor…</string>
+ <string name="offline_title">Bağlantı yok</string>
+ <string name="offline_message">Keyboard Heroes çevrimiçi oynanır. İnternet bağlantını kontrol edip yeniden dene.</string>
+ <string name="retry">Tekrar dene</string>
+ <string name="sign_in_first">Önce hesabına giriş yap.</string>
+ <string name="leave_title">Arenadan çık</string>
+ <string name="leave_message">Devam eden maçtan ayrılmak istiyor musun?</string>
+ <string name="exit_message">Uygulamadan çıkılsın mı?</string>
+ <string name="cancel">İptal</string>
+ <string name="exit">Çık</string>
+</resources>

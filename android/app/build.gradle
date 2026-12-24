@@ -16,13 +16,20 @@ if (khReleaseTasks && (!khKeyStorePath || !khKeyStorePassword ||
 
 android {
  namespace 'tr.com.keyboardheroes.tablet'
- compileSdk 35
+ compileSdk 36
  defaultConfig {
   applicationId 'tr.com.keyboardheroes.tablet'
   minSdk 26
-  targetSdk 35
-  versionCode = Integer.parseInt(System.getenv('KH_ANDROID_VERSION_CODE') ?: '22')
-  versionName = System.getenv('KH_ANDROID_VERSION_NAME') ?: '3.2.0'
+  targetSdk 36
+  versionCode = Integer.parseInt(System.getenv('KH_ANDROID_VERSION_CODE') ?: '23')
+  versionName = System.getenv('KH_ANDROID_VERSION_NAME') ?: '3.3.0'
+ }
+ buildFeatures { buildConfig true }
+ // play: Google Play bundle without the self-updater. site: APK offered on keyboardheroes.com.tr.
+ flavorDimensions = ['channel']
+ productFlavors {
+  play { dimension 'channel' }
+  site { dimension 'channel' }
  }
  signingConfigs {
   release {
