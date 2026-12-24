@@ -49,14 +49,18 @@ jobs:
           "$aapt" dump badging "$play" | tee play.txt
           "$aapt" dump badging "$site" > site.txt
           grep -F "targetSdkVersion:'36'" play.txt
-          ! grep -F REQUEST_INSTALL_PACKAGES play.txt
+          if grep -F REQUEST_INSTALL_PACKAGES play.txt; then echo "::error::The Play version must not install packages."; exit 1; fi
           grep -F REQUEST_INSTALL_PACKAGES site.txt
           mkdir dex && unzip -q "$play" '*.dex' -d dex
-          ! grep -ral ApkUpdater dex
+          if grep -ral ApkUpdater dex; then echo "::error::The Play version must not contain the self-updater."; exit 1; fi
       - name: Start the app on Android 16
         run: |
           set -euo pipefail
           sudo chmod 666 /dev/kvm
+          # avdmanager and emulator look in different folders on hosted runners unless told.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          trap 'code=$?; if [ $code -ne 0 ]; then df -h /; tail -40 emulator.log; adb devices; fi' EXIT
           echo no | avdmanager create avd -n play -k "system-images;android-36;google_apis;x86_64" -d pixel_7 >/dev/null
           (emulator -avd play -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &)
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
