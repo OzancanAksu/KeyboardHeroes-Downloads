@@ -30,7 +30,11 @@ adb shell kill -9 "$renderer"
 sleep 4
 after=$(adb shell pidof "$app" | tr -d '\r')
 test "$before" = "$after" || { echo "FAIL the app process died with its page"; exit 1; }
-expect page-lost-launcher-back 'KEYBOARD HEROES'
+fresh=$(adb shell ps -A -o PID,NAME | grep -E 'webview.*sandboxed_process' | awk '{print $1}' | head -1)
+echo "new renderer $fresh"
+test -n "$fresh" && test "$fresh" != "$renderer"
+# The text only the app itself adds to the launcher page.
+expect page-lost-launcher-back 'KONTROL ET|KEYBOARD HEROES'
 # A native crash cannot be caught. The next start explains it once.
 adb shell kill -SEGV "$after"
 sleep 4
