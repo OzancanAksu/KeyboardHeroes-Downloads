@@ -1,5 +1,6 @@
 package tr.com.keyboardheroes.tablet;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
@@ -261,6 +262,7 @@ public final class MainActivity extends Activity {
                 .setPositiveButton(R.string.exit, (dialog, which) -> openLauncher()).show();
     }
     /** Used by the system up to Android 12; later versions call handleBack directly. */
+    @SuppressLint("GestureBackNavigation") // onCreate registers the replacement on Android 13+.
     @Override public void onBackPressed() { handleBack(); }
 
     private void handleBack() {
