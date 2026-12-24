@@ -4,7 +4,14 @@
 set -euo pipefail
 app=tr.com.keyboardheroes.tablet
 mkdir -p screens
-screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null || true; }
+screen() { adb shell 'uiautomator dump /sdcard/kh-ui.xml >/dev/null 2>/sdcard/kh-ui.err && cat /sdcard/kh-ui.xml' || true; }
+# Address and title of the page inside the app, from the debug build's WebView.
+page() {
+  local pid
+  pid=$(adb shell pidof "$app" | tr -d '\r') || return 0
+  adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" >/dev/null 2>&1 || return 0
+  curl -s -m 5 http://127.0.0.1:9222/json | grep -E '"(title|url)"' || true
+}
 # expect NAME PATTERN: waits until the visible text matches.
 expect() {
   for _ in $(seq 1 30); do
@@ -18,9 +25,17 @@ expect() {
   adb exec-out screencap -p > "screens/$1-failed.png"
   echo "FAIL $1: expected $2, visible text:"
   screen | grep -oE '(text|content-desc)="[^"]+"' || true
-  adb logcat -d -t 200 '*:E' || true
+  adb shell cat /sdcard/kh-ui.err || true
+  echo "page:"; page
+  adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+  adb shell ping -c 2 -W 3 keyboardheroes.com.tr || true
+  adb logcat -d | grep -iE 'chromium|cr_|AndroidRuntime|keyboardheroes' | tail -60 || true
   exit 1
 }
+# uiautomator waits for a still screen, so spinners and transitions are off.
+for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global "$scale" 0
+done
 adb install -r "$1"
 adb shell am start -W -n "$app/.MainActivity"
 expect launcher 'KEYBOARD HEROES'
