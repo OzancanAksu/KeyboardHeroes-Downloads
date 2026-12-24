@@ -18,6 +18,8 @@ expect() {
   exit 1
 }
 adb install -r "$1"
+# The emulator's network comes up a little after the system.
+for _ in $(seq 1 30); do adb shell ping -c 1 -W 2 keyboardheroes.com.tr 2>&1 | grep -q '^PING' && break; sleep 2; done
 adb shell am start -W -n "$app/.MainActivity"
 expect launcher 'KEYBOARD HEROES'
 before=$(adb shell pidof "$app" | tr -d '\r')
