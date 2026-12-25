@@ -37,6 +37,8 @@ for scale in window_animation_scale transition_animation_scale animator_duration
   adb shell settings put global "$scale" 0
 done
 adb install -r "$1"
+# The emulator's network comes up a little after the system.
+for _ in $(seq 1 30); do adb shell ping -c 1 -W 2 keyboardheroes.com.tr 2>&1 | grep -q '^PING' && break; sleep 2; done
 adb shell am start -W -n "$app/.MainActivity"
 expect launcher 'KEYBOARD HEROES'
 adb shell input keyevent BACK
