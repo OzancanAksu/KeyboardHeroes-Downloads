@@ -16,6 +16,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -258,7 +259,20 @@ public final class MainActivity extends Activity {
                 + "})()", null);
     }
 
+    /** The screen stays on in a fight. The game draws about 60 frames, so a faster display only costs battery. */
+    private void keepCombatSmooth(boolean fighting) {
+        WindowManager.LayoutParams window = getWindow().getAttributes();
+        float rate = fighting ? 60f : 0f;
+        boolean awake = (window.flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0;
+        if (awake == fighting && window.preferredRefreshRate == rate) return;
+        if (fighting) window.flags |= WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+        else window.flags &= ~WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+        window.preferredRefreshRate = rate;
+        getWindow().setAttributes(window);
+    }
+
     private void applyImmersive(boolean enabled) {
+        keepCombatSmooth(enabled);
         root.requestApplyInsets();
         if (enabled) {
             getWindow().getDecorView().setSystemUiVisibility(
