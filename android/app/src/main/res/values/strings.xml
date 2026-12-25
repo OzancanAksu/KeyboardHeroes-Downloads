@@ -11,4 +11,13 @@
  <string name="exit_message">Close the app?</string>
  <string name="cancel">Cancel</string>
  <string name="exit">Leave</string>
+ <string name="page_crashed">The game screen crashed and is opening again.</string>
+ <string name="page_out_of_memory">The phone ran out of memory. The game is opening again.</string>
+ <string name="last_exit_title">The game closed last time</string>
+ <string name="last_exit_message">Reason: %1$s\nCode: %2$s · %3$d MB</string>
+ <string name="ok">OK</string>
+ <string name="exit_low_memory">the phone ran out of memory</string>
+ <string name="exit_native_crash">the graphics driver or a system component crashed</string>
+ <string name="exit_app_error">app error</string>
+ <string name="exit_not_responding">the app stopped responding</string>
 </resources>

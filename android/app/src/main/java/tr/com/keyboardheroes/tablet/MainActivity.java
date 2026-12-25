@@ -2,10 +2,11 @@ package tr.com.keyboardheroes.tablet;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
+import android.app.ApplicationExitInfo;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
@@ -13,9 +14,11 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -112,18 +115,22 @@ public final class MainActivity extends Activity {
                 if ("/play".equals(path)) {
                     inGame = true;
                     inCombat = false;
-                    // Phone and tablet menus must remain naturally oriented and
-                    // scrollable. Combat alone requests landscape fullscreen.
-                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                    // The manifest keeps the whole app in landscape. Menus keep the
+                    // system bars so the keyboard can resize them; combat hides them.
                     applyImmersive(false);
                 } else if ("/android-launcher".equals(path) || "/android-launcher.html".equals(path)) {
                     inGame = false;
                     inCombat = false;
-                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                     applyImmersive(false);
                     launcherReady();
                     updates.check(false);
                 }
+            }
+            // Android ends the whole app when this is not handled. Page memory is
+            // lost either way, but the player lands on the launcher, not outside.
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                restartAfterRendererLoss(view, detail.didCrash());
+                return true;
             }
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
                 if (request.isForMainFrame() && response.getStatusCode() == 401
@@ -140,6 +147,7 @@ public final class MainActivity extends Activity {
                 if (request.isForMainFrame()) showOffline();
             }
         });
+        reportLastExit();
         // A restored pre-upgrade WebView snapshot would resurrect obsolete menus.
         if (state != null && !nativeVersionChanged) {
             browser.restoreState(state);
@@ -173,12 +181,65 @@ public final class MainActivity extends Activity {
     private void showOffline() {
         inGame = false;
         inCombat = false;
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         applyImmersive(false);
         showStatus(true);
     }
 
+    private void restartAfterRendererLoss(WebView view, boolean crashed) {
+        if (view != browser) return;
+        // A dead WebView may only be removed and destroyed.
+        updates.close();
+        browser = null;
+        if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+        view.destroy();
+        Toast.makeText(getApplicationContext(), crashed
+                ? R.string.page_crashed
+                : R.string.page_out_of_memory, Toast.LENGTH_LONG).show();
+        if (isFinishing() || isDestroyed()) return;
+        finish();
+        startActivity(new Intent(this, MainActivity.class));
+    }
+
+    // Says once why Android closed the app last time. Nothing is sent anywhere.
+    private void reportLastExit() {
+        if (Build.VERSION.SDK_INT < 30) return;
+        try {
+            ActivityManager manager = getSystemService(ActivityManager.class);
+            java.util.List<ApplicationExitInfo> exits =
+                    manager.getHistoricalProcessExitReasons(getPackageName(), 0, 5);
+            android.content.SharedPreferences seen = getSharedPreferences("kh_exit", MODE_PRIVATE);
+            boolean firstStart = !seen.contains("time");
+            long before = seen.getLong("time", 0), newest = before;
+            ApplicationExitInfo shown = null;
+            for (ApplicationExitInfo exit : exits) {
+                newest = Math.max(newest, exit.getTimestamp());
+                if (shown == null && exit.getTimestamp() > before && exitText(exit.getReason()) != 0
+                        && getPackageName().equals(exit.getProcessName())) shown = exit;
+            }
+            seen.edit().putLong("time", newest).apply();
+            // The first start of this version only remembers older exits.
+            if (shown == null || firstStart) return;
+            new AlertDialog.Builder(this).setTitle(R.string.last_exit_title)
+                    .setMessage(getString(R.string.last_exit_message, getString(exitText(shown.getReason())),
+                            shown.getReason() + "/" + shown.getStatus(), shown.getRss() / 1024))
+                    .setPositiveButton(R.string.ok, null).show();
+        } catch (RuntimeException ignored) {
+            // Diagnostics must never stop the game from opening.
+        }
+    }
+
+    private static int exitText(int reason) {
+        switch (reason) {
+            case ApplicationExitInfo.REASON_LOW_MEMORY: return R.string.exit_low_memory;
+            case ApplicationExitInfo.REASON_CRASH_NATIVE: return R.string.exit_native_crash;
+            case ApplicationExitInfo.REASON_CRASH: return R.string.exit_app_error;
+            case ApplicationExitInfo.REASON_ANR: return R.string.exit_not_responding;
+            default: return 0;
+        }
+    }
+
     private void launcherReady() {
+        if (browser == null) return;
         if (!UpdateChannel.SELF_UPDATING) {
             browser.evaluateJavascript("(function(){if(window.khLauncher){"
                     + "window.khLauncher.setNativeVersion('" + APP_VERSION + "');"
@@ -187,11 +248,11 @@ public final class MainActivity extends Activity {
         }
         browser.evaluateJavascript("(function(){"
                 + "if(window.khLauncher){window.khLauncher.setNativeVersion('"+APP_VERSION+"');"
-                + "window.khLauncher.setUpdate('ready',100,'Android telefon/tablet sürümü hazır · oyun verileri sunucudan yüklenir');}"
+                + "window.khLauncher.setUpdate('ready',100);}"
                 + "var strip=document.querySelector('.update-strip');"
                 + "if(strip&&!document.getElementById('kh-native-update-check')){"
                 + "var btn=document.createElement('button');btn.id='kh-native-update-check';"
-                + "btn.type='button';btn.className='pill';btn.textContent='APK GÜNCELLEMESİNİ KONTROL ET';"
+                + "btn.type='button';btn.className='pill';btn.textContent='GÜNCELLEMELERİ KONTROL ET';"
                 + "btn.onclick=function(){window.KeyboardHeroesAndroid.postMessage('launcher-check-update')};"
                 + "strip.appendChild(btn);}"
                 + "})()", null);
@@ -210,16 +271,16 @@ public final class MainActivity extends Activity {
     }
 
     private void openLauncher() {
+        if (browser == null) return;
         inGame = false;
         inCombat = false;
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         applyImmersive(false);
         showStatus(false);
         browser.loadUrl(LAUNCHER + "?apk=" + APP_VERSION);
     }
 
     private void launchGame() {
-        if (inGame) return;
+        if (inGame || browser == null) return;
         // Fetch updated competitive/reconnect game entry on each native release.
         browser.loadUrl(BASE + "/play?apk=" + APP_VERSION);
     }
@@ -239,13 +300,11 @@ public final class MainActivity extends Activity {
                 } else if ("game-landscape".equals(value)) {
                     if ("/play".equals(path) && !inCombat) {
                         inCombat = true;
-                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                         applyImmersive(true);
                     }
                 } else if ("game-menu".equals(value)) {
                     if ("/play".equals(path) && inCombat) {
                         inCombat = false;
-                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                         applyImmersive(false);
                     }
                 } else if ("back-to-launcher".equals(value)) {
@@ -282,7 +341,7 @@ public final class MainActivity extends Activity {
             return;
         }
         // Privacy and account pages lead back to the launcher, not out of the app.
-        String page = browser.getUrl();
+        String page = browser == null ? null : browser.getUrl();
         if (!loadFailed && page != null && isTrusted(Uri.parse(page))
                 && !String.valueOf(Uri.parse(page).getPath()).startsWith("/android-launcher")) {
             openLauncher();
@@ -298,7 +357,7 @@ public final class MainActivity extends Activity {
         applyImmersive(inCombat);
     }
     @Override protected void onSaveInstanceState(Bundle bundle) {
-        browser.saveState(bundle);
+        if (browser != null) browser.saveState(bundle);
         super.onSaveInstanceState(bundle);
     }
     @Override protected void onResume() {
@@ -307,8 +366,10 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         if (updates != null) updates.close();
-        browser.removeJavascriptInterface("KeyboardHeroesAndroid");
-        browser.destroy();
+        if (browser != null) {
+            browser.removeJavascriptInterface("KeyboardHeroesAndroid");
+            browser.destroy();
+        }
         super.onDestroy();
     }
 }
