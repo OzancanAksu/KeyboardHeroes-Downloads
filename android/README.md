@@ -1,5 +1,16 @@
 # Keyboard Heroes — Android phone & tablet (beta)
 
+## Two versions from one source
+
+| Version | Where it goes | Updates |
+| --- | --- | --- |
+| `play` | Google Play, as an App Bundle (`:app:bundlePlayRelease`) | Google Play only |
+| `site` | keyboardheroes.com.tr, as an APK (`:app:assembleSiteRelease`) | Built-in updater (`src/site`) |
+
+Both use the same package name. Google Play rejects apps that update themselves, so the updater and its `REQUEST_INSTALL_PACKAGES` permission live only in `src/site`.
+A Play bundle comes from **Actions → Android Google Play Bundle → Run workflow**; give each one a version code higher than every website and Play version before it.
+
+
 Independent **Android Studio / Gradle** source project. Gameplay stays on the official Keyboard Heroes HTTPS server; the APK is a secure Android WebView container, **not** an offline reimplementation or a Windows EXE conversion.
 
 - Android 8.0+ (API 26), phone portrait menus, landscape full-screen combat, scrollable bot lobby and inventory, touch controls, Android 8.0+.
@@ -7,7 +18,7 @@ Independent **Android Studio / Gradle** source project. Gameplay stays on the of
 - Touch joystick, tap-to-aim canvas, virtual Q/W/E/R and potion controls are provided by `android-controls.js` on the web server.
 - Only HTTPS keyboardheroes.com.tr is loaded internally; external links open the system browser.
 - JS bridge accepts an allowlisted set of launcher commands; no file access or cleartext networking.
-- Run locally: open this directory in Android Studio and build `app:assembleDebug`.
+- Run locally: open this directory in Android Studio and build `app:assembleSiteDebug`.
 - CI: `.github/workflows/android-tablet-apk.yml` publishes an **installable debug-signed beta** artifact under `android-v0.6.3-beta`. Production signing and release-key setup: [`android/SIGNING.md`](SIGNING.md).
 
 **Important:** Android debug signing keys are not appropriate for a production release. For store distribution and seamless future APK upgrades, configure a persistent private release keystore in encrypted CI secrets, switch to `assembleRelease` with that keystore, and increment `versionCode`. Different debug signing keys prevent direct installation over an older APK. APK install may require Android's 'Install unknown apps' permission.

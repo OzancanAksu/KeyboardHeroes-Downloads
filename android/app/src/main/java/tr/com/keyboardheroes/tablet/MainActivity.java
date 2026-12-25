@@ -1,5 +1,6 @@
 package tr.com.keyboardheroes.tablet;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
@@ -8,11 +9,14 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -23,15 +27,20 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.TextView;
 import android.widget.Toast;
+import android.window.OnBackInvokedDispatcher;
 
 public final class MainActivity extends Activity {
     private static final String BASE = "https://keyboardheroes.com.tr";
     private static final String HOST = "keyboardheroes.com.tr";
-    private static final String APP_VERSION = "4.33.1";
+    private static final String APP_VERSION = BuildConfig.VERSION_NAME;
     private static final String LAUNCHER = BASE + "/android-launcher";
     private WebView browser;
-    private ApkUpdater apkUpdater;
+    private UpdateChannel updates;
+    private View root;
+    private View status;
+    private boolean loadFailed;
     private boolean inGame;
     private boolean inCombat;
 
@@ -45,7 +54,17 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(18, 23, 39));
         getWindow().setNavigationBarColor(Color.rgb(18, 23, 39));
-        browser = new WebView(this);
+        setContentView(R.layout.activity_main);
+        root = findViewById(R.id.root);
+        status = findViewById(R.id.status);
+        findViewById(R.id.status_retry).setOnClickListener(view -> openLauncher());
+        keepClearOfSystemBars();
+        if (Build.VERSION.SDK_INT >= 33) {
+            // Android 16 no longer calls onBackPressed for apps that target it.
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
+        browser = findViewById(R.id.browser);
         browser.setBackgroundColor(Color.rgb(18, 23, 39));
         browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
         // Only invalidate previously cached HTML/JS after an APK upgrade.
@@ -57,7 +76,6 @@ public final class MainActivity extends Activity {
             browser.clearCache(true);
             versions.edit().putString("version", APP_VERSION).apply();
         }
-        setContentView(browser);
 
         WebSettings settings = browser.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -73,13 +91,13 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setUserAgentString(settings.getUserAgentString()
-                + " KeyboardHeroesAndroid/" + APP_VERSION);
+                + " KeyboardHeroesAndroid/" + APP_VERSION + UpdateChannel.USER_AGENT);
         if (Build.VERSION.SDK_INT >= 26) settings.setSafeBrowsingEnabled(true);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(browser, false);
         browser.addJavascriptInterface(new Commands(), "KeyboardHeroesAndroid");
         browser.setWebChromeClient(new WebChromeClient());
-        apkUpdater = new ApkUpdater(this, browser);
+        updates = new UpdateChannel(this, browser);
         browser.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -92,7 +110,8 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView view, String url) {
                 Uri uri = Uri.parse(url);
-                if (!isTrusted(uri)) return;
+                if (loadFailed || !isTrusted(uri)) return;
+                status.setVisibility(View.GONE);
                 String path = uri.getPath();
                 if ("/play".equals(path)) {
                     inGame = true;
@@ -105,7 +124,7 @@ public final class MainActivity extends Activity {
                     inCombat = false;
                     applyImmersive(false);
                     launcherReady();
-                    apkUpdater.checkOnLauncher(false);
+                    updates.check(false);
                 }
             }
             // Android ends the whole app when this is not handled. Page memory is
@@ -118,20 +137,19 @@ public final class MainActivity extends Activity {
                 if (request.isForMainFrame() && response.getStatusCode() == 401
                         && "/play".equals(request.getUrl().getPath())) {
                     runOnUiThread(() -> {
-                        Toast.makeText(MainActivity.this, "Önce hesabına giriş yap.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, R.string.sign_in_first, Toast.LENGTH_SHORT).show();
                         openLauncher();
                     });
+                } else if (request.isForMainFrame() && response.getStatusCode() >= 500) {
+                    showOffline();
                 }
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) {
-                    Toast.makeText(MainActivity.this,
-                            "Ağ bağlantısını kontrol et ve yeniden dene.", Toast.LENGTH_LONG).show();
-                }
+                if (request.isForMainFrame()) showOffline();
             }
         });
-        // A restored pre-upgrade WebView snapshot would resurrect obsolete menus.
         reportLastExit();
+        // A restored pre-upgrade WebView snapshot would resurrect obsolete menus.
         if (state != null && !nativeVersionChanged) {
             browser.restoreState(state);
         } else {
@@ -139,16 +157,45 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Apps targeting Android 15+ draw behind the system bars; keep menus and the keyboard clear. */
+    private void keepClearOfSystemBars() {
+        if (Build.VERSION.SDK_INT < 35) return;
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            // Combat is full screen and its controls already follow the CSS safe area.
+            Insets bars = inCombat ? Insets.NONE : insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return inCombat ? insets : WindowInsets.CONSUMED;
+        });
+    }
+
+    private void showStatus(boolean offline) {
+        loadFailed = offline;
+        ((TextView) findViewById(R.id.status_title))
+                .setText(offline ? R.string.offline_title : R.string.loading);
+        findViewById(R.id.status_message).setVisibility(offline ? View.VISIBLE : View.GONE);
+        findViewById(R.id.status_retry).setVisibility(offline ? View.VISIBLE : View.GONE);
+        findViewById(R.id.status_progress).setVisibility(offline ? View.GONE : View.VISIBLE);
+        status.setVisibility(View.VISIBLE);
+    }
+
+    private void showOffline() {
+        inGame = false;
+        inCombat = false;
+        applyImmersive(false);
+        showStatus(true);
+    }
+
     private void restartAfterRendererLoss(WebView view, boolean crashed) {
         if (view != browser) return;
         // A dead WebView may only be removed and destroyed.
-        apkUpdater.close();
+        updates.close();
         browser = null;
         if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
         view.destroy();
         Toast.makeText(getApplicationContext(), crashed
-                ? "Oyun ekranı çöktü, yeniden açılıyor."
-                : "Telefonun belleği doldu, oyun yeniden açılıyor.", Toast.LENGTH_LONG).show();
+                ? R.string.page_crashed
+                : R.string.page_out_of_memory, Toast.LENGTH_LONG).show();
         if (isFinishing() || isDestroyed()) return;
         finish();
         startActivity(new Intent(this, MainActivity.class));
@@ -167,35 +214,39 @@ public final class MainActivity extends Activity {
             ApplicationExitInfo shown = null;
             for (ApplicationExitInfo exit : exits) {
                 newest = Math.max(newest, exit.getTimestamp());
-                if (shown == null && exit.getTimestamp() > before && exitText(exit.getReason()) != null
+                if (shown == null && exit.getTimestamp() > before && exitText(exit.getReason()) != 0
                         && getPackageName().equals(exit.getProcessName())) shown = exit;
             }
             seen.edit().putLong("time", newest).apply();
             // The first start of this version only remembers older exits.
             if (shown == null || firstStart) return;
-            new AlertDialog.Builder(this).setTitle("Oyun geçen sefer kapandı")
-                    .setMessage("Neden: " + exitText(shown.getReason())
-                            + "\nKod: " + shown.getReason() + "/" + shown.getStatus()
-                            + " · " + shown.getRss() / 1024 + " MB")
-                    .setPositiveButton("Tamam", null).show();
+            new AlertDialog.Builder(this).setTitle(R.string.last_exit_title)
+                    .setMessage(getString(R.string.last_exit_message, getString(exitText(shown.getReason())),
+                            shown.getReason() + "/" + shown.getStatus(), shown.getRss() / 1024))
+                    .setPositiveButton(R.string.ok, null).show();
         } catch (RuntimeException ignored) {
             // Diagnostics must never stop the game from opening.
         }
     }
 
-    private static String exitText(int reason) {
+    private static int exitText(int reason) {
         switch (reason) {
-            case ApplicationExitInfo.REASON_LOW_MEMORY: return "telefonun belleği doldu";
-            case ApplicationExitInfo.REASON_CRASH_NATIVE: return "ekran kartı veya sistem bileşeni çöktü";
-            case ApplicationExitInfo.REASON_CRASH: return "uygulama hatası";
-            case ApplicationExitInfo.REASON_ANR: return "uygulama yanıt vermedi";
-            default: return null;
+            case ApplicationExitInfo.REASON_LOW_MEMORY: return R.string.exit_low_memory;
+            case ApplicationExitInfo.REASON_CRASH_NATIVE: return R.string.exit_native_crash;
+            case ApplicationExitInfo.REASON_CRASH: return R.string.exit_app_error;
+            case ApplicationExitInfo.REASON_ANR: return R.string.exit_not_responding;
+            default: return 0;
         }
     }
 
     private void launcherReady() {
         if (browser == null) return;
-
+        if (!UpdateChannel.SELF_UPDATING) {
+            browser.evaluateJavascript("(function(){if(window.khLauncher){"
+                    + "window.khLauncher.setNativeVersion('" + APP_VERSION + "');"
+                    + "window.khLauncher.setUpdate('ready',100);}})()", null);
+            return;
+        }
         browser.evaluateJavascript("(function(){"
                 + "if(window.khLauncher){window.khLauncher.setNativeVersion('"+APP_VERSION+"');"
                 + "window.khLauncher.setUpdate('ready',100);}"
@@ -208,7 +259,21 @@ public final class MainActivity extends Activity {
                 + "})()", null);
     }
 
+    /** The screen stays on in a fight. The game draws about 60 frames, so a faster display only costs battery. */
+    private void keepCombatSmooth(boolean fighting) {
+        WindowManager.LayoutParams window = getWindow().getAttributes();
+        float rate = fighting ? 60f : 0f;
+        boolean awake = (window.flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0;
+        if (awake == fighting && window.preferredRefreshRate == rate) return;
+        if (fighting) window.flags |= WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+        else window.flags &= ~WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+        window.preferredRefreshRate = rate;
+        getWindow().setAttributes(window);
+    }
+
     private void applyImmersive(boolean enabled) {
+        keepCombatSmooth(enabled);
+        root.requestApplyInsets();
         if (enabled) {
             getWindow().getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -224,6 +289,7 @@ public final class MainActivity extends Activity {
         inGame = false;
         inCombat = false;
         applyImmersive(false);
+        showStatus(false);
         browser.loadUrl(LAUNCHER + "?apk=" + APP_VERSION);
     }
 
@@ -242,7 +308,7 @@ public final class MainActivity extends Activity {
                 if ("launcher-ready".equals(value) || "launcher-retry".equals(value)) {
                     if ("/android-launcher".equals(path)) launcherReady();
                 } else if ("launcher-check-update".equals(value)) {
-                    if ("/android-launcher".equals(path)) apkUpdater.checkOnLauncher(true);
+                    if ("/android-launcher".equals(path)) updates.check(true);
                 } else if ("launcher-play".equals(value)) {
                     if ("/android-launcher".equals(path)) launchGame();
                 } else if ("game-landscape".equals(value)) {
@@ -263,12 +329,16 @@ public final class MainActivity extends Activity {
     }
 
     private void confirmExit() {
-        new AlertDialog.Builder(this).setTitle("Arenadan çık")
-                .setMessage("Devam eden maçtan ayrılmak istiyor musun?")
-                .setNegativeButton("İptal", null)
-                .setPositiveButton("Çık", (dialog, which) -> openLauncher()).show();
+        new AlertDialog.Builder(this).setTitle(R.string.leave_title)
+                .setMessage(R.string.leave_message)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.exit, (dialog, which) -> openLauncher()).show();
     }
-    @Override public void onBackPressed() {
+    /** Used by the system up to Android 12; later versions call handleBack directly. */
+    @SuppressLint("GestureBackNavigation") // onCreate registers the replacement on Android 13+.
+    @Override public void onBackPressed() { handleBack(); }
+
+    private void handleBack() {
         if (inGame) {
             // The first system Back press leaves weapon details, the next
             // closes the inventory. Only if the game cannot handle it do we
@@ -284,10 +354,17 @@ public final class MainActivity extends Activity {
             } else confirmExit();
             return;
         }
-        new AlertDialog.Builder(this).setTitle("Keyboard Heroes")
-                .setMessage("Uygulamadan çıkılsın mı?")
-                .setNegativeButton("İptal", null)
-                .setPositiveButton("Çık", (d, w) -> finish()).show();
+        // Privacy and account pages lead back to the launcher, not out of the app.
+        String page = browser == null ? null : browser.getUrl();
+        if (!loadFailed && page != null && isTrusted(Uri.parse(page))
+                && !String.valueOf(Uri.parse(page).getPath()).startsWith("/android-launcher")) {
+            openLauncher();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle(R.string.app_name)
+                .setMessage(R.string.exit_message)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.exit, (d, w) -> finish()).show();
     }
     @Override public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
@@ -299,10 +376,10 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
-        if (apkUpdater != null) apkUpdater.onResume();
+        if (updates != null) updates.onResume();
     }
     @Override protected void onDestroy() {
-        if (apkUpdater != null) apkUpdater.close();
+        if (updates != null) updates.close();
         if (browser != null) {
             browser.removeJavascriptInterface("KeyboardHeroesAndroid");
             browser.destroy();

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+  android:background="@color/kh_background">
+ <WebView android:id="@+id/browser" android:layout_width="match_parent" android:layout_height="match_parent"/>
+ <!-- Covers the browser while the launcher loads and whenever the server cannot be reached. -->
+ <ScrollView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="match_parent"
+   android:background="@color/kh_background" android:clickable="true" android:fillViewport="true" android:visibility="gone">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:gravity="center" android:orientation="vertical" android:padding="32dp">
+   <ImageView android:layout_width="112dp" android:layout_height="112dp"
+     android:importantForAccessibility="no" android:src="@drawable/kh_app_icon"/>
+   <TextView android:id="@+id/status_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+     android:layout_marginTop="20dp" android:gravity="center" android:textColor="@color/kh_gold"
+     android:textSize="22sp" android:textStyle="bold"/>
+   <TextView android:id="@+id/status_message" android:layout_width="wrap_content" android:layout_height="wrap_content"
+     android:layout_marginTop="10dp" android:gravity="center" android:maxWidth="420dp"
+     android:text="@string/offline_message" android:textColor="@color/kh_text" android:textSize="16sp"/>
+   <ProgressBar android:id="@+id/status_progress" android:layout_width="40dp" android:layout_height="40dp"
+     android:layout_marginTop="20dp"/>
+   <Button android:id="@+id/status_retry" android:layout_width="wrap_content" android:layout_height="wrap_content"
+     android:layout_marginTop="20dp" android:backgroundTint="@color/kh_gold" android:minHeight="48dp"
+     android:minWidth="180dp" android:text="@string/retry" android:textColor="@color/kh_button_text"/>
+  </LinearLayout>
+ </ScrollView>
+</FrameLayout>

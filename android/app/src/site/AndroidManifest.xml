@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+ <!-- Website APK only. Google Play forbids self-updating, so this must never move to main. -->
+ <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+</manifest>

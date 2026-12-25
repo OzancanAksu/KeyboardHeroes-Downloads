@@ -44,4 +44,4 @@ expect page-lost-launcher-back 'KONTROL ET|KEYBOARD HEROES'
 adb shell kill -SEGV "$after"
 sleep 4
 adb shell am start -W -n "$app/.MainActivity"
-expect native-crash-explained 'Oyun geçen sefer kapandı'
+expect native-crash-explained 'The game closed last time|Oyun geçen sefer kapandı'

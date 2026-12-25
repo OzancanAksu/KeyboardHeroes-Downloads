@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="loading">Arena wird geladen…</string>
+ <string name="offline_title">Keine Verbindung</string>
+ <string name="offline_message">Keyboard Heroes wird online gespielt. Prüfe deine Internetverbindung und versuche es erneut.</string>
+ <string name="retry">Erneut versuchen</string>
+ <string name="sign_in_first">Melde dich zuerst an.</string>
+ <string name="leave_title">Arena verlassen</string>
+ <string name="leave_message">Möchtest du das laufende Spiel verlassen?</string>
+ <string name="exit_message">App schließen?</string>
+ <string name="cancel">Abbrechen</string>
+ <string name="exit">Verlassen</string>
+ <string name="page_crashed">Der Spielbildschirm ist abgestürzt und wird neu geöffnet.</string>
+ <string name="page_out_of_memory">Der Speicher des Telefons war voll. Das Spiel wird neu geöffnet.</string>
+ <string name="last_exit_title">Das Spiel wurde beim letzten Mal beendet</string>
+ <string name="last_exit_message">Grund: %1$s\nCode: %2$s · %3$d MB</string>
+ <string name="ok">OK</string>
+ <string name="exit_low_memory">der Speicher des Telefons war voll</string>
+ <string name="exit_native_crash">der Grafiktreiber oder eine Systemkomponente ist abgestürzt</string>
+ <string name="exit_app_error">App-Fehler</string>
+ <string name="exit_not_responding">die App hat nicht reagiert</string>
+</resources>

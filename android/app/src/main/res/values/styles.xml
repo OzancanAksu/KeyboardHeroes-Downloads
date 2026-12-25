@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <color name="kh_background">#121727</color>
+ <color name="kh_gold">#EFD49B</color>
+ <color name="kh_text">#F0E3CF</color>
+ <color name="kh_button_text">#172B39</color>
+ <style name="KeyboardHeroes" parent="@android:style/Theme.Material.NoActionBar">
+  <item name="android:windowBackground">@color/kh_background</item>
+  <item name="android:colorAccent">@color/kh_gold</item>
+ </style>
+</resources>

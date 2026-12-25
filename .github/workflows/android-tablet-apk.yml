@@ -21,17 +21,17 @@ jobs:
           if [ -z "$SDKMANAGER" ]; then SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"; fi
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" platform-tools emulator "system-images;android-34;google_apis;x86_64" >/dev/null
+          "$SDKMANAGER" "platforms;android-36" "build-tools;35.0.0" platform-tools emulator "system-images;android-34;google_apis;x86_64" >/dev/null
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
       - name: Build developer-only debug package
-        run: gradle --no-daemon --project-dir android :app:assembleDebug
+        run: gradle --no-daemon --project-dir android :app:assembleSiteDebug
       - name: Validate debug artifact without publishing
         shell: bash
         run: |
           set -euo pipefail
-          file="android/app/build/outputs/apk/debug/app-debug.apk"
+          file="android/app/build/outputs/apk/site/debug/app-site-debug.apk"
           test -s "$file"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --min-sdk-version 26 "$file"
       - name: Lose the game page on an emulator and check that the app survives
@@ -45,7 +45,7 @@ jobs:
           echo no | avdmanager create avd -n crash -k "system-images;android-34;google_apis;x86_64" -d pixel_7 >/dev/null
           (emulator -avd crash -no-window -no-audio -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1 -gpu swiftshader_indirect > emulator.log 2>&1 &)
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-          bash android/crash-smoke.sh android/app/build/outputs/apk/debug/app-debug.apk
+          bash android/crash-smoke.sh android/app/build/outputs/apk/site/debug/app-site-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -55,4 +55,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: KeyboardHeroes-Android-Debug-QA-ONLY
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/site/debug/app-site-debug.apk

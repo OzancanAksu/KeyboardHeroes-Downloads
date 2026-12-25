@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="loading">Arenaya giriliyor…</string>
+ <string name="offline_title">Bağlantı yok</string>
+ <string name="offline_message">Keyboard Heroes çevrimiçi oynanır. İnternet bağlantını kontrol edip yeniden dene.</string>
+ <string name="retry">Tekrar dene</string>
+ <string name="sign_in_first">Önce hesabına giriş yap.</string>
+ <string name="leave_title">Arenadan çık</string>
+ <string name="leave_message">Devam eden maçtan ayrılmak istiyor musun?</string>
+ <string name="exit_message">Uygulamadan çıkılsın mı?</string>
+ <string name="cancel">İptal</string>
+ <string name="exit">Çık</string>
+ <string name="page_crashed">Oyun ekranı çöktü, yeniden açılıyor.</string>
+ <string name="page_out_of_memory">Telefonun belleği doldu, oyun yeniden açılıyor.</string>
+ <string name="last_exit_title">Oyun geçen sefer kapandı</string>
+ <string name="last_exit_message">Neden: %1$s\nKod: %2$s · %3$d MB</string>
+ <string name="ok">Tamam</string>
+ <string name="exit_low_memory">telefonun belleği doldu</string>
+ <string name="exit_native_crash">ekran kartı veya sistem bileşeni çöktü</string>
+ <string name="exit_app_error">uygulama hatası</string>
+ <string name="exit_not_responding">uygulama yanıt vermedi</string>
+</resources>
