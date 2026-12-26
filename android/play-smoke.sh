@@ -55,3 +55,13 @@ bounds=$(screen | grep -oE 'resource-id="[^"]*status_retry"[^>]*bounds="[^"]+"' 
 read -r left top right bottom <<< "$bounds"
 adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
 expect retry-recovers 'KEYBOARD HEROES'
+# Google sign-in: the bridge exists, and the browser's answer reaches the open page.
+page >/dev/null
+ask() { node --experimental-websocket "$(dirname "$0")/google-check.cjs" "$1"; }
+ask 'typeof KeyboardHeroesAndroid.googleSignIn==="function"&&(window.khGoogle={receive:a=>window.answer=a},true)'
+back() { adb shell "am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'tr.com.keyboardheroes.tablet:/google?$1'"; }
+back 'code=test-1.x'
+ask 'window.answer?.code==="test-1.x"'
+back 'code=%27%2Balert(1)'
+ask 'window.answer?.error==="failed"'
+echo 'PASS google-answer'
