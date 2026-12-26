@@ -45,6 +45,15 @@ internal static class GoogleSignInTest
    Check(Wait(run)==null&&!second.IsCompleted,"a new attempt replaces the old one");
    Get(Port(opened),"/?error=cancelled");
    Check(Wait(second)["error"]=="cancelled","a cancelled sign-in is reported");
+   run=google.RunAsync("https://example.test/",Challenge,"tr");
+   using(var early=new TcpClient("127.0.0.1",Port(opened)))
+   {
+    Thread.Sleep(300);
+    second=google.RunAsync("https://example.test/",Challenge,"tr");
+    var late=Encoding.ASCII.GetBytes("GET /?code=old HTTP/1.1\r\n\r\n");
+    early.GetStream().Write(late,0,late.Length);
+    Check(Wait(run)==null&&!second.IsCompleted,"a late answer to a replaced attempt is dropped");
+   }
    Check(Wait(google.RunAsync("https://example.test/","x&to=web","tr"))==null,"a strange request opens nothing");
    var impatient=new GoogleSignIn(url=>{},TimeSpan.FromMilliseconds(300));
    Check(Wait(impatient.RunAsync("https://example.test/",Challenge,"tr"))["error"]=="google_expired","waiting ends");

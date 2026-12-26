@@ -46,7 +46,8 @@ namespace KeyboardHeroesDesktop
      {
       Dictionary<string,string> answer=null;
       try{answer=await ServeAsync(client,language);}catch(IOException){}catch(ObjectDisposedException){}
-      if(answer!=null)return answer;
+      // An answer to an attempt the player already replaced is dropped.
+      if(answer!=null)return current==listener?answer:null;
      }
     }
    }
