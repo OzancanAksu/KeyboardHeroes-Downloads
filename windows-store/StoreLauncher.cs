@@ -44,7 +44,7 @@ namespace KeyboardHeroesDesktop
   bool checking,ready,playing,launchPending,closing;
   string language=ReadLanguage();
   string languageScript;
-  ulong refused;
+  ulong refused,launch;
   [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern int GetCurrentPackageFamilyName(ref int length,StringBuilder name);
   public StoreWindow()
   {
@@ -127,7 +127,8 @@ namespace KeyboardHeroesDesktop
      var page=OwnPage(e.Uri,"/launcher","/launcher.html","/play");
      if(page==null){e.Cancel=true;refused=e.NavigationId;}
      // Signing out in the game leads back here: be the framed launcher again.
-     else if(playing&&page.AbsolutePath!="/play"){SetFullscreen(false);playing=false;}
+     else if(page.AbsolutePath!="/play"){ready=false;if(playing){SetFullscreen(false);playing=false;}}
+     else if(launchPending)launch=e.NavigationId;
     };
     core.WebMessageReceived+=async (s,e)=>{
      string command;
@@ -151,7 +152,7 @@ namespace KeyboardHeroesDesktop
     };
     core.NavigationCompleted+=async (s,e)=>{
      // A page that was refused above also ends here; the current one simply stays.
-     if(e.NavigationId!=refused&&(e.IsSuccess||e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled))await NavigatedAsync(e.IsSuccess);
+     if(e.NavigationId!=refused&&(e.IsSuccess||e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled))await NavigatedAsync(e.IsSuccess,e.NavigationId);
     };
     view.Source=new Uri(Site+"launcher");
    }
@@ -168,11 +169,12 @@ namespace KeyboardHeroesDesktop
    }
    catch(Exception ex){if(!closing)MessageBox.Show(this,ex.Message,"Keyboard Heroes",MessageBoxButtons.OK,MessageBoxIcon.Error);}
   }
-  async Task NavigatedAsync(bool success)
+  async Task NavigatedAsync(bool success,ulong navigation)
   {
    if(closing)return;
    if(launchPending)
    {
+    if(navigation!=launch)return; // The launcher page finished only now; the game is on its way.
     bool loaded=false;
     if(success&&view.Source!=null&&view.Source.AbsolutePath=="/play")
     {
