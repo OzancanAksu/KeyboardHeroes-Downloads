@@ -5,13 +5,13 @@ const {execFileSync}=require('node:child_process'),fs=require('node:fs');
 const [port,app,picture]=process.argv.slice(2),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const until=async(what,test)=>{let last='';for(let i=0;i<120;i++){try{if(last=await test()){console.log('ok: '+what);return;}}catch(e){last=e.message;}await wait(500);}throw Error('FAIL: '+what+' ('+last+')');};
 const expect=(what,ok)=>{if(!ok)throw Error('FAIL: '+what);console.log('ok: '+what);};
-const powershell=command=>execFileSync('powershell',['-NoProfile','-Command',command],{encoding:'utf8'});
+const powershell=command=>execFileSync('powershell',['-NoProfile','-Command',command],{encoding:'utf8',timeout:40000});
 (async()=>{
  let target;
  await until('the launcher opened',async()=>target=(await (await fetch('http://127.0.0.1:'+port+'/json')).json()).find(t=>t.type==='page'&&t.url.endsWith('/launcher')));
  const ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
  let id=0;const open=new Map();
- const send=(method,params={})=>new Promise((r,j)=>{open.set(++id,[r,j]);ws.send(JSON.stringify({id,method,params}));});
+ const send=(method,params={})=>new Promise((r,j)=>{open.set(++id,[r,j]);ws.send(JSON.stringify({id,method,params}));setTimeout(()=>j(Error('no answer to '+method+' '+(params.expression||''))),15000).unref();});
  const answer=(requestId,type,body)=>send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:type}],body:Buffer.from(body).toString('base64')});
  ws.onmessage=event=>{
   const m=JSON.parse(event.data);
@@ -30,7 +30,7 @@ const powershell=command=>execFileSync('powershell',['-NoProfile','-Command',com
  await run('window.states=[];{const real=khLauncher.setUpdate;khLauncher.setUpdate=(...a)=>{states.push(a.join("|"));return real.apply(khLauncher,a);};}chrome.webview.postMessage("launcher-retry")');
  await until('a newer server does not lock the Store app out',async()=>{if(await run('states.some(s=>s.startsWith("ready"))'))return true;throw Error(await run('states.join(" ; ")'));});
  expect('no app update is offered',await run('states.every(s=>/^(?:checking|ready)/.test(s))'));
- if(picture){await wait(2500);powershell(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$b=[Windows.Forms.Screen]::PrimaryScreen.Bounds;$i=New-Object Drawing.Bitmap $b.Width,$b.Height;[Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size);$i.Save('${picture}',[Drawing.Imaging.ImageFormat]::Jpeg)`);console.log('picture '+fs.statSync(picture).size);}
+ if(picture){await wait(2500);powershell(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$b=[Windows.Forms.Screen]::PrimaryScreen.Bounds;$i=New-Object Drawing.Bitmap $b.Width,$b.Height;[Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size);$i.Save('${picture}',[Drawing.Imaging.ImageFormat]::Jpeg)`);console.log('ok: picture '+fs.statSync(picture).size);}
  // Pages outside the game stay outside: the legal ones open in the browser, others nowhere.
  await run('window.open("https://keyboardheroes.com.tr/terms?lang=en");window.open("https://keyboardheroes.com.tr/setup");location.href="https://keyboardheroes.com.tr/setup"');
  const browsers=()=>powershell("Get-CimInstance Win32_Process | Where-Object {$_.Name -ne 'powershell.exe'} | ForEach-Object {$_.CommandLine}");

@@ -44,6 +44,7 @@ namespace KeyboardHeroesDesktop
   bool checking,ready,playing,launchPending,closing;
   string language=ReadLanguage();
   string languageScript;
+  ulong refused;
   [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern int GetCurrentPackageFamilyName(ref int length,StringBuilder name);
   public StoreWindow()
   {
@@ -124,7 +125,7 @@ namespace KeyboardHeroesDesktop
     core.DownloadStarting+=(s,e)=>{e.Cancel=true;e.Handled=true;};
     core.NavigationStarting+=(s,e)=>{
      var page=OwnPage(e.Uri,"/launcher","/launcher.html","/play");
-     if(page==null)e.Cancel=true;
+     if(page==null){e.Cancel=true;refused=e.NavigationId;}
      // Signing out in the game leads back here: be the framed launcher again.
      else if(playing&&page.AbsolutePath!="/play"){SetFullscreen(false);playing=false;}
     };
@@ -150,7 +151,7 @@ namespace KeyboardHeroesDesktop
     };
     core.NavigationCompleted+=async (s,e)=>{
      // A page that was refused above also ends here; the current one simply stays.
-     if(e.IsSuccess||e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled)await NavigatedAsync(e.IsSuccess);
+     if(e.NavigationId!=refused&&(e.IsSuccess||e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled))await NavigatedAsync(e.IsSuccess);
     };
     view.Source=new Uri(Site+"launcher");
    }
