@@ -52,6 +52,8 @@ jobs:
           if grep -F REQUEST_INSTALL_PACKAGES play.txt; then echo "::error::The Play version must not install packages."; exit 1; fi
           grep -F REQUEST_INSTALL_PACKAGES site.txt
           mkdir dex && unzip -q "$play" '*.dex' -d dex
+          grep -F com.android.vending.BILLING play.txt
+          if grep -F com.android.vending.BILLING site.txt; then echo "::error::The website APK must not sell anything."; exit 1; fi
           if grep -ral ApkUpdater dex; then echo "::error::The Play version must not contain the self-updater."; exit 1; fi
       - name: Start the app on Android 16
         run: |

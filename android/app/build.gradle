@@ -21,8 +21,8 @@ android {
   applicationId 'tr.com.keyboardheroes.tablet'
   minSdk 26
   targetSdk 36
-  versionCode = Integer.parseInt(System.getenv('KH_ANDROID_VERSION_CODE') ?: '26')
-  versionName = System.getenv('KH_ANDROID_VERSION_NAME') ?: '4.36.0'
+  versionCode = Integer.parseInt(System.getenv('KH_ANDROID_VERSION_CODE') ?: '27')
+  versionName = System.getenv('KH_ANDROID_VERSION_NAME') ?: '4.50.0'
  }
  buildFeatures { buildConfig true }
  // play: Google Play bundle without the self-updater. site: APK offered on keyboardheroes.com.tr.
@@ -53,3 +53,6 @@ android {
   targetCompatibility JavaVersion.VERSION_17
  }
 }
+
+// Purchases exist in the Google Play version only.
+dependencies { playImplementation 'com.android.billingclient:billing:9.2.1' }

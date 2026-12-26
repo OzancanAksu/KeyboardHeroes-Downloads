@@ -93,3 +93,8 @@ The v0.6.0 APK is a debug-signed beta and must not be described as publisher ver
 - Demo ranking for seven players is labelled DEMO and never counts as real matches.
 - Native shell version 0.6.4, code 11, Android updater remains opt-in and verifies APK SHA-256.
 - Debug beta signing identity is not persistent across CI builds. A one-time uninstall may still be required to install; stable key must be configured for seamless upgrades.
+
+## Premium outfits (Google Play version only)
+- `src/play/.../Store.java` opens Google's purchase window (Play Billing Library 9) and hands the proof of purchase to the game page as a `kh-store` event. `src/site/.../Store.java` is empty: the website APK sells nothing.
+- The game server checks every purchase with Google, stores it on the game account and acknowledges it, so the outfit is also there on the computer. Nothing in the app decides who owns what.
+- Product ids are sent by the game page, so new outfits need no new app version.

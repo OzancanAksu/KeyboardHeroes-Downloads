@@ -31,6 +31,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
+import org.json.JSONObject;
+
 public final class MainActivity extends Activity {
     private static final String BASE = "https://keyboardheroes.com.tr";
     private static final String HOST = "keyboardheroes.com.tr";
@@ -38,6 +40,7 @@ public final class MainActivity extends Activity {
     private static final String LAUNCHER = BASE + "/android-launcher";
     private WebView browser;
     private UpdateChannel updates;
+    private Store store;
     private View root;
     private View status;
     private boolean loadFailed;
@@ -99,6 +102,7 @@ public final class MainActivity extends Activity {
         browser.addJavascriptInterface(new Commands(), "KeyboardHeroesAndroid");
         browser.setWebChromeClient(new WebChromeClient());
         updates = new UpdateChannel(this, browser);
+        store = new Store(this, this::tellStore);
         browser.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -345,6 +349,12 @@ public final class MainActivity extends Activity {
                 }
             });
         }
+        /** True in the Google Play version: the game page may then sell outfits. */
+        @JavascriptInterface public boolean hasStore() { return Store.AVAILABLE; }
+        @JavascriptInterface public void store(String message) {
+            if (message == null || message.length() > 4000) return;
+            runOnUiThread(() -> { if (store != null && onGamePage()) store.handle(message); });
+        }
         @JavascriptInterface public void postMessage(String value) {
             if (value == null || value.length() > 100) return;
             runOnUiThread(() -> {
@@ -371,6 +381,17 @@ public final class MainActivity extends Activity {
                 }
             });
         }
+    }
+
+    private boolean onGamePage() {
+        String url = browser == null ? null : browser.getUrl();
+        return url != null && isTrusted(Uri.parse(url)) && "/play".equals(Uri.parse(url).getPath());
+    }
+
+    /** Answers of the store reach the game page alone. JSON is valid JavaScript here. */
+    private void tellStore(JSONObject answer) {
+        if (isFinishing() || isDestroyed() || !onGamePage()) return;
+        browser.evaluateJavascript("window.dispatchEvent(new CustomEvent('kh-store',{detail:" + answer + "}))", null);
     }
 
     private void confirmExit() {
@@ -425,6 +446,8 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         if (updates != null) updates.close();
+        if (store != null) store.close();
+        store = null;
         if (browser != null) {
             browser.removeJavascriptInterface("KeyboardHeroesAndroid");
             browser.destroy();
