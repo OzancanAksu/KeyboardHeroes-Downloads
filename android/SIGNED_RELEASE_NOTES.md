@@ -1,5 +1,6 @@
-# Keyboard Heroes Android v4.33.1 — yatay açılış
+# Keyboard Heroes Android v4.51.0 — Google ile giriş
 
-- Uygulama açılış ve giriş ekranından itibaren her zaman yatay çalışır. Telefonu iki yana da çevirebilirsin.
-- Android versionName `4.33.1`, versionCode `25`; önceki sürümlerle aynı kalıcı imza anahtarı kullanılır, üzerine kurulur, hesap ve kayıtlar silinmez.
-- Yayın dosyası `KeyboardHeroes-Android-v4.33.1.apk`.
+- Giriş ekranına **Google ile devam et** eklendi. Hesap seçimi telefonun kendi tarayıcısında açılır, seçince oyuna geri döner.
+- PC'de ve telefonda aynı Google hesabı aynı oyuncu hesabını açar.
+- Android versionName `4.51.0`, versionCode `28`; önceki sürümlerle aynı kalıcı imza anahtarı kullanılır, üzerine kurulur, hesap ve kayıtlar silinmez.
+- Yayın dosyası `KeyboardHeroes-Android-v4.51.0.apk`.

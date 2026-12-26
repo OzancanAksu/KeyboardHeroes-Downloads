@@ -67,6 +67,8 @@ jobs:
           (emulator -avd play -no-window -no-audio -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1 -gpu swiftshader_indirect > emulator.log 2>&1 &)
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           bash android/play-smoke.sh android/app/build/outputs/apk/play/debug/app-play-debug.apk
+          # The website APK has its own updater but the same launcher and Google sign-in.
+          bash android/play-smoke.sh android/app/build/outputs/apk/site/debug/app-site-debug.apk
           # The same package must survive a lost page and explain a crash.
           bash android/crash-smoke.sh android/app/build/outputs/apk/play/debug/app-play-debug.apk
       - uses: actions/upload-artifact@v4
