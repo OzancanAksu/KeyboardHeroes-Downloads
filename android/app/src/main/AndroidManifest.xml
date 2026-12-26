@@ -5,11 +5,18 @@
  <application android:label="@string/app_name" android:theme="@style/KeyboardHeroes"
    android:appCategory="game" android:enableOnBackInvokedCallback="true"
    android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:usesCleartextTraffic="false" android:allowBackup="false" android:supportsRtl="true">
-  <activity android:name=".MainActivity" android:exported="true"
+  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
     android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode" android:screenOrientation="sensorLandscape">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/>
     <category android:name="android.intent.category.LAUNCHER"/>
+   </intent-filter>
+   <!-- The browser returns here after Google sign-in. The code is useless without the page that asked. -->
+   <intent-filter>
+    <action android:name="android.intent.action.VIEW"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+    <category android:name="android.intent.category.BROWSABLE"/>
+    <data android:scheme="tr.com.keyboardheroes.tablet"/>
    </intent-filter>
   </activity>
  </application>

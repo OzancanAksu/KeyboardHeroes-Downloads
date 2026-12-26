@@ -43,6 +43,7 @@ public final class MainActivity extends Activity {
     private boolean loadFailed;
     private boolean inGame;
     private boolean inCombat;
+    private String googleAnswer;
 
     private static boolean isTrusted(Uri uri) {
         return uri != null && "https".equalsIgnoreCase(uri.getScheme())
@@ -113,6 +114,7 @@ public final class MainActivity extends Activity {
                 if (loadFailed || !isTrusted(uri)) return;
                 status.setVisibility(View.GONE);
                 String path = uri.getPath();
+                deliverGoogleAnswer();
                 if ("/play".equals(path)) {
                     inGame = true;
                     inCombat = false;
@@ -148,6 +150,7 @@ public final class MainActivity extends Activity {
                 if (request.isForMainFrame()) showOffline();
             }
         });
+        if (state == null) rememberGoogleAnswer(getIntent());
         reportLastExit();
         // A restored pre-upgrade WebView snapshot would resurrect obsolete menus.
         if (state != null && !nativeVersionChanged) {
@@ -299,7 +302,49 @@ public final class MainActivity extends Activity {
         browser.loadUrl(BASE + "/play?apk=" + APP_VERSION);
     }
 
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        rememberGoogleAnswer(intent);
+        deliverGoogleAnswer();
+    }
+
+    /** Google refuses its sign-in page in a WebView, so the player's browser shows it and comes back. */
+    private void rememberGoogleAnswer(Intent intent) {
+        Uri uri = intent == null ? null : intent.getData();
+        if (uri == null || !uri.isHierarchical() || !getPackageName().equals(uri.getScheme())
+                || !"/google".equals(uri.getPath())) return;
+        String code = uri.getQueryParameter("code");
+        String error = uri.getQueryParameter("error");
+        if (code != null && code.matches("[A-Za-z0-9_.-]{1,2000}")) {
+            googleAnswer = "{code:'" + code + "',error:''}";
+        } else {
+            googleAnswer = "{code:'',error:'" + (error != null && error.matches("[a-z_]{1,30}") ? error : "failed") + "'}";
+        }
+    }
+
+    private void deliverGoogleAnswer() {
+        if (googleAnswer == null || browser == null || browser.getProgress() < 100) return;
+        Uri page = browser.getUrl() == null ? null : Uri.parse(browser.getUrl());
+        if (!isTrusted(page) || "/play".equals(page.getPath())) return;
+        browser.evaluateJavascript("window.khGoogle&&window.khGoogle.receive(" + googleAnswer + ")", null);
+        googleAnswer = null;
+    }
+
     private final class Commands {
+        @JavascriptInterface public void googleSignIn(String challenge, String language) {
+            if (challenge == null || !challenge.matches("[A-Za-z0-9_-]{43}")
+                    || language == null || !language.matches("tr|en|de")) return;
+            runOnUiThread(() -> {
+                if (browser == null || browser.getUrl() == null || !isTrusted(Uri.parse(browser.getUrl()))) return;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(BASE + "/auth/google?to=android&c="
+                            + challenge + "&lang=" + language)));
+                } catch (ActivityNotFoundException missing) {
+                    googleAnswer = "{code:'',error:'browser'}";
+                    deliverGoogleAnswer();
+                }
+            });
+        }
         @JavascriptInterface public void postMessage(String value) {
             if (value == null || value.length() > 100) return;
             runOnUiThread(() -> {
