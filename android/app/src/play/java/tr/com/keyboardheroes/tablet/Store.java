@@ -163,7 +163,7 @@ final class Store {
         boolean paid = purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED;
         for (String id : purchase.getProducts())
             page.accept(json("type", "purchase", "id", id, "token", purchase.getPurchaseToken(),
-                    "paid", paid, "now", now));
+                    "paid", paid, "confirmed", purchase.isAcknowledged(), "now", now));
     }
 
     private void ended(String reason, BillingResult result) {
