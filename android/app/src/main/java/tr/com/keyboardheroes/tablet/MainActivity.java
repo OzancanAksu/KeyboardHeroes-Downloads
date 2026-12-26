@@ -443,6 +443,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (updates != null) updates.onResume();
+        if (store != null) store.onResume();
     }
     @Override protected void onDestroy() {
         if (updates != null) updates.close();

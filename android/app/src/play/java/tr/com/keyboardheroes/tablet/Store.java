@@ -35,7 +35,7 @@ final class Store {
     private final Consumer<JSONObject> page;
     private final BillingClient billing;
     private final Map<String, ProductDetails> products = new HashMap<>();
-    private boolean connecting;
+    private boolean connecting, opened;
     private final List<Runnable> waiting = new ArrayList<>();
 
     /** `page` receives every answer on the main thread. */
@@ -61,6 +61,7 @@ final class Store {
                     String id = wanted.getString(i);
                     if (id.matches("[a-z0-9_.]{1,60}")) ids.add(id);
                 }
+                opened = true;
                 connected(() -> { showProducts(ids); showPurchases(); });
             } else if ("buy".equals(op)) {
                 String product = order.getString("product"), buyer = order.getString("buyer");
@@ -71,6 +72,8 @@ final class Store {
         }
     }
 
+    /** A payment can finish while the app is in the background and its answer be missed. */
+    void onResume() { if (opened) connected(this::showPurchases); }
     void close() { billing.endConnection(); }
 
     private void connected(Runnable work) {

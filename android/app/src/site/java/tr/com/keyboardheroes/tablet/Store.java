@@ -13,5 +13,6 @@ final class Store {
     Store(Activity activity, Consumer<JSONObject> page) { }
 
     void handle(String message) { }
+    void onResume() { }
     void close() { }
 }
