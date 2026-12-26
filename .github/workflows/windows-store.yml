@@ -6,6 +6,9 @@ on:
       - 'windows-store/**'
       - '.github/workflows/windows-store.yml'
   workflow_dispatch:
+concurrency:
+  group: windows-store-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -20,9 +23,14 @@ jobs:
       - name: Build the package
         shell: pwsh
         run: .\windows-store\build.ps1
-      - name: Install, play, remove and certify it
+      - name: Install it, play through it, remove it
         shell: powershell
+        timeout-minutes: 8
         run: .\windows-store\test.ps1
+      - name: Windows App Certification Kit
+        shell: powershell
+        timeout-minutes: 20
+        run: .\windows-store\certify.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:

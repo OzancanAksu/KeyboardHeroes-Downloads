@@ -14,8 +14,8 @@ The Store package is a second way to get the Windows app. The website download
   is reserved. They are public, not secret. Until they are filled in
   (`fromPartnerCenter: true`) the package can be tested but not uploaded.
 - `build.ps1` makes the unsigned `.msix`; Microsoft signs it. `test.ps1` installs it with a
-  throw-away certificate, plays through it, removes it and runs the Windows App
-  Certification Kit. The workflow "Windows package for the Microsoft Store" does both.
+  throw-away certificate, plays through it and removes it; `certify.ps1` runs the Windows App
+  Certification Kit. The workflow "Windows package for the Microsoft Store" does all three.
 - `art/assets.py` draws the tiles from `art/icon-512.png`.
 
 A new upload needs a higher version: change `Version` and `AssemblyVersion` in

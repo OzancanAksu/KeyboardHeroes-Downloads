@@ -1,5 +1,5 @@
 # Installs the built package on this computer with a throw-away certificate, plays through
-# it, removes it, then asks Microsoft's own certification kit. For a disposable machine.
+# it and removes it. For a disposable machine. certify.ps1 comes after it.
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $here=$PSScriptRoot
@@ -44,18 +44,3 @@ Remove-AppxPackage -Package $installed.PackageFullName
 for($i=0;$i -lt 20 -and (Test-Path $data);$i++){Start-Sleep -Seconds 1}
 if(Test-Path $data){throw 'Removing the app left its data behind'}
 Write-Host 'PASS removed without leftovers'
-$kit='C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe'
-if(!(Test-Path $kit)){throw 'Windows App Certification Kit missing'}
-$report=Join-Path $work 'certification.xml'
-& $kit reset | Out-Null
-& $kit test -appxpackagepath $copy -reportoutputpath $report
-if(!(Test-Path $report)){throw 'The certification kit wrote no report'}
-[xml]$xml=Get-Content -LiteralPath $report -Raw
-foreach($test in $xml.SelectNodes('//TEST')){
- $result=$test.SelectSingleNode('RESULT').InnerText.Trim()
- Write-Host ("{0,-8} {1}{2}" -f $result,$test.NAME,$(if($test.GetAttribute('OPTIONAL') -eq 'TRUE'){' (optional)'}else{''}))
- if($result -ne 'PASS'){foreach($message in $test.SelectNodes('.//MESSAGE')){Write-Host "         $($message.GetAttribute('TEXT'))"}}
-}
-$overall=$xml.REPORT.GetAttribute('OVERALL_RESULT')
-Write-Host "Windows App Certification Kit: $overall"
-if($overall -notin @('PASS','WARNING')){throw 'The certification kit rejects the package'}
