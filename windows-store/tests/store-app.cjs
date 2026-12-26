@@ -25,9 +25,10 @@ const powershell=command=>execFileSync('powershell',['-NoProfile','-Command',com
  await send('Fetch.enable',{patterns:[{urlPattern:'*://keyboardheroes.com.tr/play*'},{urlPattern:'*://keyboardheroes.com.tr/version*'}]});
  expect('the server can tell that this is the Store app',/ KeyboardHeroesDesktop\/\d+\.\d+\.\d+ KeyboardHeroesStore\/\d+\.\d+\.\d+$/.test(await run('navigator.userAgent')));
  expect('the first start follows the language of Windows',await run('window.__KEYBOARDHEROES_LANGUAGE')==='en');
+ await until('the launcher page is complete',()=>run('document.readyState==="complete"&&!!window.khLauncher'));
  // A newer website version must neither start an update nor lock the player out.
  await run('window.states=[];{const real=khLauncher.setUpdate;khLauncher.setUpdate=(...a)=>{states.push(a.join("|"));return real.apply(khLauncher,a);};}chrome.webview.postMessage("launcher-retry")');
- await until('a newer server does not lock the Store app out',()=>run('states.some(s=>s.startsWith("ready"))'));
+ await until('a newer server does not lock the Store app out',async()=>{if(await run('states.some(s=>s.startsWith("ready"))'))return true;throw Error(await run('states.join(" ; ")'));});
  expect('no app update is offered',await run('states.every(s=>/^(?:checking|ready)/.test(s))'));
  if(picture){await wait(2500);powershell(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$b=[Windows.Forms.Screen]::PrimaryScreen.Bounds;$i=New-Object Drawing.Bitmap $b.Width,$b.Height;[Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size);$i.Save('${picture}',[Drawing.Imaging.ImageFormat]::Jpeg)`);console.log('picture '+fs.statSync(picture).size);}
  // Pages outside the game stay outside: the legal ones open in the browser, others nowhere.
