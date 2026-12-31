@@ -28,8 +28,13 @@ echo "$turn"
 case "$turn" in 'rotation="1"'|'rotation="3"') ;; *) echo "FAIL the app opened upright"; exit 1;; esac
 echo "PASS opens in landscape"
 before=$(adb shell pidof "$app" | tr -d '\r')
-renderer=$(adb shell ps -A -o PID,NAME | grep -E 'webview.*sandboxed_process' | awk '{print $1}' | head -1)
+renderer=$(adb shell ps -A -o PID,NAME | grep -E 'webview.*sandboxed_process' | awk '{print $1}' | head -1 || true)
 echo "app $before renderer $renderer"
+# Android 8 may run the page inside the app itself; then there is no page to lose alone.
+if [ -z "$renderer" ] && [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 28 ]; then
+  adb shell ps -A -o PID,NAME | grep -iE 'webview|keyboardheroes' || true
+  echo 'SKIP page-lost'; exit 0
+fi
 test -n "$renderer"
 adb shell kill -9 "$renderer"
 sleep 4
