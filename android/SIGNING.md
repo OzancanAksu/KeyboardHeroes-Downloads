@@ -1,6 +1,6 @@
 # Keyboard Heroes — Persistent Android APK Signing
 
-**Status:** Production workflow is prepared for Android 1.0.1. The presence of the permanent signing secrets must be verified by a successful workflow run before announcing a stable APK. Existing debug betas are not considered production releases. No claim of Google Play endorsement is implied.
+**Status:** The key signs the Google Play bundle (Actions → Android Google Play Bundle). The website APK and its workflow were removed on 2026-12-31; steps 5 and 6 below are history.
 
 ## One-time private-key setup (free)
 

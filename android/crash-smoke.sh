@@ -38,8 +38,9 @@ test "$before" = "$after" || { echo "FAIL the app process died with its page"; e
 fresh=$(adb shell ps -A -o PID,NAME | grep -E 'webview.*sandboxed_process' | awk '{print $1}' | head -1)
 echo "new renderer $fresh"
 test -n "$fresh" && test "$fresh" != "$renderer"
-# The text only the app itself adds to the launcher page.
-expect page-lost-launcher-back 'KONTROL ET|KEYBOARD HEROES'
+# The new page's title counts too: Android does not always describe the inside of a second
+# WebView to uiautomator. The title is there only once the page itself has loaded.
+expect page-lost-launcher-back 'KEYBOARD HEROES|text="Keyboard Heroes — Android'
 # A native crash cannot be caught. The next start explains it once.
 adb shell kill -SEGV "$after"
 sleep 4

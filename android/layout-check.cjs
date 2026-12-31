@@ -1,0 +1,43 @@
+'use strict';
+// Asks the page of a debuggable build (devtools on port 9222) how much of the display it
+// gets. Usage: layout-check.cjs menu|combat phone|tablet
+const [state,device]=process.argv.slice(2);
+const page=`(async()=>{
+ const combat=${state==='combat'};
+ // The support page has the same viewport as the game, which strangers cannot open.
+ // The app accepts these commands from the game's address alone.
+ history.replaceState(null,'','/play');
+ KeyboardHeroesAndroid.postMessage(combat?'game-landscape':'game-menu');
+ await new Promise(r=>setTimeout(r,2500));
+ history.replaceState(null,'','/support');
+ let probe=document.getElementById('kh-probe');
+ if(!probe){probe=document.createElement('div');probe.id='kh-probe';document.body.append(probe);}
+ probe.style.cssText='position:fixed;z-index:99999;pointer-events:none;border:3px solid #0f0;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px)';
+ const box=probe.getBoundingClientRect(),n=Math.round;
+ return {width:innerWidth,height:innerHeight,screenWidth:screen.width,screenHeight:screen.height,browser:/Chrome\\/([0-9]+)/.exec(navigator.userAgent)[1],
+  safe:[n(box.top),n(innerWidth-box.right),n(innerHeight-box.bottom),n(box.left)]};
+})()`;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function connect(){
+ const target=(await (await fetch('http://127.0.0.1:9222/json')).json()).find(t=>/keyboardheroes/.test(t.url));
+ const ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
+ return {ws,url:target.url,run:expression=>new Promise(r=>{ws.onmessage=e=>r(JSON.parse(e.data));ws.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression,returnByValue:true,awaitPromise:true}}));})};
+}
+(async()=>{
+ let tab=await connect();
+ if(!/\/support/.test(tab.url)){
+  await tab.run("location.href='/support',0");tab.ws.close();await sleep(6000);tab=await connect();
+ }
+ const answer=await tab.run(page);tab.ws.close();
+ const seen=answer.result?.result?.value;console.log(state,device,JSON.stringify(seen||answer));
+ const near=(a,b)=>Math.abs(a-b)<=2,fail=text=>{throw Error('FAIL '+state+' '+device+': '+text);};
+ if(!seen)fail('no answer from the page');
+ const full=near(seen.width,seen.screenWidth)&&near(seen.height,seen.screenHeight);
+ if(state==='combat'){
+  if(!near(seen.height,seen.screenHeight))fail('a fight must cover the system bars');
+  if(device==='phone'?seen.screenWidth-seen.width<10:!full)fail(device==='phone'?'the fight reaches under the camera hole':'a fight must fill the display');
+ }else{
+  if(full)fail('menus must stay clear of the system bars');
+ }
+ if(seen.safe.some(v=>v>0))fail('the page is padded twice');
+})().catch(error=>{console.error(error.message);process.exit(1);});

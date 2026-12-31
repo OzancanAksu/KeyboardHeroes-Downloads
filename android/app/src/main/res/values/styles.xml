@@ -6,6 +6,8 @@
  <color name="kh_button_text">#172B39</color>
  <style name="KeyboardHeroes" parent="@android:style/Theme.Material.NoActionBar">
   <item name="android:windowBackground">@color/kh_background</item>
+  <!-- Up to Android 14 the system paints the status bar in this color; later the page background shows. -->
+  <item name="android:colorPrimaryDark">@color/kh_background</item>
   <item name="android:colorAccent">@color/kh_gold</item>
  </style>
 </resources>

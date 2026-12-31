@@ -14,13 +14,17 @@ on:
       version_code:
         description: 'Version code, higher than every version published before'
         required: true
+      demo_ads:
+        description: 'Google test ads instead of real ones (testing tracks only, never production)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   check:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -38,23 +42,28 @@ jobs:
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" platform-tools emulator "system-images;android-36;google_apis;x86_64" >/dev/null
-      - name: Build both versions and run lint
-        run: gradle --no-daemon --project-dir android :app:assemblePlayDebug :app:assembleSiteDebug :app:lintPlayDebug
+      - name: Build and run lint
+        run: gradle --no-daemon --project-dir android :app:assembleShrunk :app:lintDebug
       - name: Check the Play version against Google Play rules
         run: |
           set -euo pipefail
-          play=android/app/build/outputs/apk/play/debug/app-play-debug.apk
-          site=android/app/build/outputs/apk/site/debug/app-site-debug.apk
-          aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          "$aapt" dump badging "$play" | tee play.txt
-          "$aapt" dump badging "$site" > site.txt
+          apk=android/app/build/outputs/apk/shrunk/app-shrunk.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | tee play.txt
           grep -F "targetSdkVersion:'36'" play.txt
-          if grep -F REQUEST_INSTALL_PACKAGES play.txt; then echo "::error::The Play version must not install packages."; exit 1; fi
-          grep -F REQUEST_INSTALL_PACKAGES site.txt
-          mkdir dex && unzip -q "$play" '*.dex' -d dex
           grep -F com.android.vending.BILLING play.txt
-          if grep -F com.android.vending.BILLING site.txt; then echo "::error::The website APK must not sell anything."; exit 1; fi
-          if grep -ral ApkUpdater dex; then echo "::error::The Play version must not contain the self-updater."; exit 1; fi
+          if grep -F REQUEST_INSTALL_PACKAGES play.txt; then echo "::error::The app must not install packages."; exit 1; fi
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
+          if grep -E 'screenOrientation|maxAspectRatio|minAspectRatio' manifest.txt; then echo "::error::The manifest must not limit orientation or shape."; exit 1; fi
+          gradle --no-daemon -q --project-dir android :app:dependencies --configuration shrunkRuntimeClasspath > dependencies.txt
+          grep -E 'androidx\.(fragment:fragment|activity:activity|core:core):|kotlin-stdlib' dependencies.txt | sort -u
+          if grep -E 'androidx\.fragment:fragment:1\.[01]\.[0-9]+( \(\*\))?$' dependencies.txt; then echo "::error::Outdated fragment library."; exit 1; fi
+          # Window calls that Android 15 retired, in the app or in any library.
+          mkdir dex && unzip -q "$apk" '*.dex' -d dex
+          "$ANDROID_HOME/build-tools/35.0.0/dexdump" -d dex/*.dex > dex.txt
+          # androidx.core keeps a wrapper that only Google's ads library uses; everything else must be clean.
+          awk '/Class descriptor/ { split($0, part, "\047"); owner = part[2] }
+            /invoke.*Landroid\/view\/Window;\.((set|get)(StatusBar|NavigationBar|NavigationBarDivider)Color|setDecorFitsSystemWindows|(set|is)StatusBarContrastEnforced)/ { print owner, $NF, $(NF-2) }' dex.txt | sort -u | tee retired.txt
+          if grep -v '^Landroidx/core/view/WindowCompat' retired.txt; then echo "::error::Retired window calls are back."; exit 1; fi
       - name: Start the app on Android 16
         run: |
           set -euo pipefail
@@ -63,22 +72,30 @@ jobs:
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           trap 'code=$?; if [ $code -ne 0 ]; then df -h /; tail -40 emulator.log; adb devices; fi' EXIT
-          echo no | avdmanager create avd -n play -k "system-images;android-36;google_apis;x86_64" -d pixel_7 >/dev/null
+          echo no | avdmanager create avd -n play -k "system-images;android-36;google_apis;x86_64" -d pixel_3a >/dev/null
           (emulator -avd play -no-window -no-audio -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1 -gpu swiftshader_indirect > emulator.log 2>&1 &)
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-          bash android/play-smoke.sh android/app/build/outputs/apk/play/debug/app-play-debug.apk
-          # The website APK has its own updater but the same launcher and Google sign-in.
-          bash android/play-smoke.sh android/app/build/outputs/apk/site/debug/app-site-debug.apk
+          apk=android/app/build/outputs/apk/shrunk/app-shrunk.apk
+          bash android/play-smoke.sh "$apk"
           # The same package must survive a lost page and explain a crash.
-          bash android/crash-smoke.sh android/app/build/outputs/apk/play/debug/app-play-debug.apk
+          bash android/crash-smoke.sh "$apk"
+          bash android/layout-smoke.sh "$apk"
+      - name: Small pictures in the log, for reviewers who cannot open artifacts
+        if: always()
+        run: |
+          command -v convert >/dev/null || { sudo apt-get update -qq; sudo apt-get install -qq -y imagemagick >/dev/null; }
+          for f in screens/{phone,tablet,unfolded}*.png screens/*-failed.png; do
+            [ -s "$f" ] || continue
+            echo "PICTURE $(basename "$f") $(convert "$f" -resize 640x640 -quality 60 jpg:- | base64 -w0)"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: play-check
           path: |
             screens/
-            android/app/build/reports/lint-results-playDebug.html
-            android/app/build/outputs/apk/play/debug/app-play-debug.apk
+            android/app/build/reports/lint-results-debug.html
+            android/app/build/outputs/apk/shrunk/app-shrunk.apk
   bundle:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -86,6 +103,8 @@ jobs:
     env:
       KH_ANDROID_VERSION_NAME: ${{ inputs.version_name }}
       KH_ANDROID_VERSION_CODE: ${{ inputs.version_code }}
+      KH_ADMOB_APP_ID: ${{ !inputs.demo_ads && vars.KH_ADMOB_APP_ID || '' }}
+      KH_ADMOB_REWARDED_ID: ${{ !inputs.demo_ads && vars.KH_ADMOB_REWARDED_ID || '' }}
       KH_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KH_ANDROID_RELEASE_KEYSTORE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
@@ -102,6 +121,10 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$KH_ANDROID_VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$KH_ANDROID_VERSION_CODE" =~ ^[0-9]+$ ]]
+          if [[ "${{ inputs.demo_ads }}" != true && ( -z "$KH_ADMOB_APP_ID" || -z "$KH_ADMOB_REWARDED_ID" || "$KH_ADMOB_APP_ID" == ca-app-pub-3940256099942544* ) ]]; then
+            echo "::error::Set both AdMob Actions variables first, or choose demo ads for a testing track."
+            exit 1
+          fi
           if [ -z "$KH_KEYSTORE_B64" ] || [ -z "$KH_ANDROID_KEYSTORE_PASSWORD" ]; then
             echo "::error::The signing key and password must exist as repository Actions secrets."
             exit 1
@@ -112,8 +135,9 @@ jobs:
           trap 'rm -f "$KH_ANDROID_KEYSTORE_PATH"' EXIT
           umask 077
           printf '%s' "$KH_KEYSTORE_B64" | base64 --decode > "$KH_ANDROID_KEYSTORE_PATH"
-          gradle --no-daemon --project-dir android :app:bundlePlayRelease
-          bundle=android/app/build/outputs/bundle/playRelease/app-play-release.aab
+          gradle --no-daemon --project-dir android :app:bundleRelease
+          bundle=android/app/build/outputs/bundle/release/app-release.aab
+          keytool -printcert -jarfile "$bundle" | grep -F '33:EC:C5:DF:C5:72:E0:FB:6C:FE:73:57:BD:A4:AA:2C:82:92:21:DF:67:5A:02:F3:8A:46:A2:17:2B:3C:3A:AA'
           jarsigner -verify "$bundle" | grep -F 'jar verified'
           mv "$bundle" "KeyboardHeroes-Play-v$KH_ANDROID_VERSION_NAME.aab"
       - uses: actions/upload-artifact@v4
