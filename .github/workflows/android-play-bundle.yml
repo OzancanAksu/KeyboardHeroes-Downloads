@@ -60,9 +60,10 @@ jobs:
           # Window calls that Android 15 retired, in the app or in any library.
           mkdir dex && unzip -q "$apk" '*.dex' -d dex
           "$ANDROID_HOME/build-tools/35.0.0/dexdump" -d dex/*.dex > dex.txt
-          if grep -E 'invoke.*Landroid/view/Window;\.(set(StatusBar|NavigationBar|NavigationBarDivider)Color|get(StatusBar|NavigationBar|NavigationBarDivider)Color|setDecorFitsSystemWindows|setStatusBarContrastEnforced|isStatusBarContrastEnforced)' dex.txt; then
-            echo "::error::Retired window calls are back."; exit 1
-          fi
+          # androidx.core keeps a wrapper that only Google's ads library uses; everything else must be clean.
+          awk '/Class descriptor/ { split($0, part, "\047"); owner = part[2] }
+            /invoke.*Landroid\/view\/Window;\.((set|get)(StatusBar|NavigationBar|NavigationBarDivider)Color|setDecorFitsSystemWindows|(set|is)StatusBarContrastEnforced)/ { print owner, $NF, $(NF-2) }' dex.txt | sort -u | tee retired.txt
+          if grep -v '^Landroidx/core/view/WindowCompat' retired.txt; then echo "::error::Retired window calls are back."; exit 1; fi
       - name: Start the app on Android 16
         run: |
           set -euo pipefail
@@ -79,6 +80,13 @@ jobs:
           # The same package must survive a lost page and explain a crash.
           bash android/crash-smoke.sh "$apk"
           bash android/layout-smoke.sh "$apk"
+      - name: Small pictures in the log, for reviewers who cannot open artifacts
+        if: always()
+        run: |
+          for f in screens/{phone,tablet,unfolded}*.png screens/*-failed.png; do
+            [ -s "$f" ] || continue
+            echo "PICTURE $(basename "$f") $(convert "$f" -resize 640x640 -quality 60 jpg:- | base64 -w0)"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

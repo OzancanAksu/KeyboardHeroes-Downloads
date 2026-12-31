@@ -43,9 +43,10 @@ for _ in $(seq 1 30); do adb shell ping -c 1 -W 2 keyboardheroes.com.tr 2>&1 | g
 adb shell cmd overlay enable "$hole"; sleep 5
 start
 must_show 2 'phone plays sideways'
-check menu phone phone-menu
-check combat phone phone-combat
-check menu phone phone-menu-again
+phone=phone; [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 35 ] || phone=old-phone
+check menu $phone phone-menu
+check combat $phone phone-combat
+check menu $phone phone-menu-again
 adb shell cmd overlay disable "$hole"; sleep 3
 
 adb shell wm size 1600x2560; adb shell wm density 320; sleep 3
