@@ -41,13 +41,15 @@ check() { node --experimental-websocket "$here/layout-check.cjs" "$1" "$2"; shot
 adb install -r "$1" >/dev/null
 for _ in $(seq 1 30); do adb shell ping -c 1 -W 2 keyboardheroes.com.tr 2>&1 | grep -q '^PING' && break; sleep 2; done
 
-adb shell cmd overlay enable "$hole"; sleep 5
+# Android 8 knows no camera holes at all.
+phone=phone
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 28 ]; then phone=phone-no-hole; else adb shell cmd overlay enable "$hole"; sleep 5; fi
 start
 must_show 2 'phone plays sideways'
-check menu phone phone-menu
-check combat phone phone-combat
-check menu phone phone-menu-again
-adb shell cmd overlay disable "$hole"; sleep 5
+check menu $phone phone-menu
+check combat $phone phone-combat
+check menu $phone phone-menu-again
+if [ $phone = phone ]; then adb shell cmd overlay disable "$hole"; sleep 5; fi
 
 adb shell wm size 1600x2560; adb shell wm density 320; sleep 3
 turn 0; start
