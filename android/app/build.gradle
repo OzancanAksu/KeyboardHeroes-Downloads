@@ -14,6 +14,14 @@ if (khReleaseTasks && (!khKeyStorePath || !khKeyStorePassword ||
   throw new GradleException('Production APK signing requires an existing persistent keystore and KH_ANDROID_KEYSTORE_PASSWORD; refusing to produce an unsigned release.')
 }
 
+def demoApp='ca-app-pub-3940256099942544~3347511713'
+def demoUnit='ca-app-pub-3940256099942544/5224354917'
+def adsApp=System.getenv('KH_ADMOB_APP_ID')?.trim() ?: demoApp
+def adsUnit=System.getenv('KH_ADMOB_REWARDED_ID')?.trim() ?: demoUnit
+if (!(adsApp ==~ /ca-app-pub-[0-9]{16}~[0-9]{10}/) || !(adsUnit ==~ /ca-app-pub-[0-9]{16}\/[0-9]{10}/) ||
+    adsApp.take(27) != adsUnit.take(27) || ((adsApp == demoApp) != (adsUnit == demoUnit))) {
+ throw new GradleException('Configure both AdMob IDs from one publisher or leave both empty for demo ads')
+}
 android {
  namespace 'tr.com.keyboardheroes.tablet'
  compileSdk 36
@@ -28,7 +36,12 @@ android {
  // play: Google Play bundle without the self-updater. site: APK offered on keyboardheroes.com.tr.
  flavorDimensions = ['channel']
  productFlavors {
-  play { dimension 'channel' }
+  play {
+   dimension 'channel'
+   manifestPlaceholders = [khAdsApp: adsApp]
+   buildConfigField 'String','KH_REWARD_UNIT','"'+adsUnit+'"'
+   buildConfigField 'boolean','KH_DEMO_ADS',String.valueOf(adsUnit == demoUnit)
+  }
   site { dimension 'channel' }
  }
  signingConfigs {
@@ -56,6 +69,8 @@ android {
 
 // Purchases exist in the Google Play version only.
 dependencies {
+ playImplementation 'com.google.android.gms:play-services-ads:25.6.0'
+ playImplementation 'com.google.android.ump:user-messaging-platform:4.0.0'
  playImplementation 'com.android.billingclient:billing:9.2.1'
  // One version of the Kotlin library: older parts of it are named by what billing brings along.
  playImplementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')

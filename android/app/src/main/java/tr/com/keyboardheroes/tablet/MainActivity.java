@@ -41,6 +41,8 @@ public final class MainActivity extends Activity {
     private WebView browser;
     private UpdateChannel updates;
     private Store store;
+    private RewardAds rewardAds;
+    private boolean foreground;
     private View root;
     private View status;
     private boolean loadFailed;
@@ -103,6 +105,7 @@ public final class MainActivity extends Activity {
         browser.setWebChromeClient(new WebChromeClient());
         updates = new UpdateChannel(this, browser);
         store = new Store(this, this::tellStore);
+        rewardAds = new RewardAds(this, this::tellAds, () -> foreground && !inCombat && onGamePage());
         browser.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -350,6 +353,13 @@ public final class MainActivity extends Activity {
             });
         }
         /** True in the Google Play version: the game page may then sell outfits. */
+        @JavascriptInterface public boolean hasRewards() { return RewardAds.ENABLED; }
+        @JavascriptInterface public void reward(String action) {
+            if (action == null || action.length() > 20) return;
+            runOnUiThread(() -> {
+                if (rewardAds != null && onGamePage() && (!inCombat || "cancel".equals(action))) rewardAds.command(action);
+            });
+        }
         @JavascriptInterface public boolean hasStore() { return Store.AVAILABLE; }
         @JavascriptInterface public void store(String message) {
             if (message == null || message.length() > 4000) return;
@@ -389,6 +399,11 @@ public final class MainActivity extends Activity {
     }
 
     /** Answers of the store reach the game page alone. JSON is valid JavaScript here. */
+    private void tellAds(String state, long until, boolean demo) {
+        if (isFinishing() || isDestroyed() || !onGamePage()) return;
+        browser.evaluateJavascript("window.dispatchEvent(new CustomEvent('kh-reward',{detail:{state:"
+            + JSONObject.quote(state) + ",until:" + until + ",demo:" + demo + "}}))", null);
+    }
     private void tellStore(JSONObject answer) {
         if (isFinishing() || isDestroyed() || !onGamePage()) return;
         browser.evaluateJavascript("window.dispatchEvent(new CustomEvent('kh-store',{detail:" + answer + "}))", null);
@@ -442,10 +457,17 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        foreground = true;
         if (updates != null) updates.onResume();
         if (store != null) store.onResume();
     }
+    @Override protected void onPause() {
+        foreground = false;
+        super.onPause();
+    }
     @Override protected void onDestroy() {
+        if (rewardAds != null) rewardAds.close();
+        rewardAds = null;
         if (updates != null) updates.close();
         if (store != null) store.close();
         store = null;
