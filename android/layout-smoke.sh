@@ -7,8 +7,10 @@ here=$(dirname "$0")
 mkdir -p screens
 adb root >/dev/null; sleep 3; adb wait-for-device
 hole=com.android.internal.display.cutout.emulation.tall
+# The emulated phone has a hole of its own, which would stay on the tablet.
+whole=com.android.internal.display.cutout.emulation.noCutout
 finish() {
-  adb shell cmd overlay disable "$hole" || true
+  adb shell cmd overlay disable "$hole" || true; adb shell cmd overlay disable "$whole" || true
   adb shell wm size reset; adb shell wm density reset
   adb shell settings put system user_rotation 0; adb shell settings put system accelerometer_rotation 1
 }
@@ -46,7 +48,7 @@ must_show 2 'phone plays sideways'
 check menu phone phone-menu
 check combat phone phone-combat
 check menu phone phone-menu-again
-adb shell cmd overlay disable "$hole"; sleep 3
+adb shell cmd overlay disable "$hole"; adb shell cmd overlay enable "$whole"; sleep 5
 
 adb shell wm size 1600x2560; adb shell wm density 320; sleep 3
 turn 0; start
