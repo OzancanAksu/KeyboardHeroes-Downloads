@@ -14,6 +14,10 @@ on:
       version_code:
         description: 'Version code, higher than every version published before'
         required: true
+      demo_ads:
+        description: 'Google test ads instead of real ones (testing tracks only, never production)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -90,6 +94,8 @@ jobs:
     env:
       KH_ANDROID_VERSION_NAME: ${{ inputs.version_name }}
       KH_ANDROID_VERSION_CODE: ${{ inputs.version_code }}
+      KH_ADMOB_APP_ID: ${{ !inputs.demo_ads && vars.KH_ADMOB_APP_ID || '' }}
+      KH_ADMOB_REWARDED_ID: ${{ !inputs.demo_ads && vars.KH_ADMOB_REWARDED_ID || '' }}
       KH_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KH_ANDROID_RELEASE_KEYSTORE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
@@ -106,6 +112,10 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$KH_ANDROID_VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$KH_ANDROID_VERSION_CODE" =~ ^[0-9]+$ ]]
+          if [[ "${{ inputs.demo_ads }}" != true && ( -z "$KH_ADMOB_APP_ID" || -z "$KH_ADMOB_REWARDED_ID" || "$KH_ADMOB_APP_ID" == ca-app-pub-3940256099942544* ) ]]; then
+            echo "::error::Set both AdMob Actions variables first, or choose demo ads for a testing track."
+            exit 1
+          fi
           if [ -z "$KH_KEYSTORE_B64" ] || [ -z "$KH_ANDROID_KEYSTORE_PASSWORD" ]; then
             echo "::error::The signing key and password must exist as repository Actions secrets."
             exit 1
@@ -118,6 +128,7 @@ jobs:
           printf '%s' "$KH_KEYSTORE_B64" | base64 --decode > "$KH_ANDROID_KEYSTORE_PATH"
           gradle --no-daemon --project-dir android :app:bundleRelease
           bundle=android/app/build/outputs/bundle/release/app-release.aab
+          keytool -printcert -jarfile "$bundle" | grep -F '33:EC:C5:DF:C5:72:E0:FB:6C:FE:73:57:BD:A4:AA:2C:82:92:21:DF:67:5A:02:F3:8A:46:A2:17:2B:3C:3A:AA'
           jarsigner -verify "$bundle" | grep -F 'jar verified'
           mv "$bundle" "KeyboardHeroes-Play-v$KH_ANDROID_VERSION_NAME.aab"
       - uses: actions/upload-artifact@v4

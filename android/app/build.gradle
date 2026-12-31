@@ -14,6 +14,14 @@ if (khReleaseTasks && (!khKeyStorePath || !khKeyStorePassword ||
   throw new GradleException('Production APK signing requires an existing persistent keystore and KH_ANDROID_KEYSTORE_PASSWORD; refusing to produce an unsigned release.')
 }
 
+def demoApp='ca-app-pub-3940256099942544~3347511713'
+def demoUnit='ca-app-pub-3940256099942544/5224354917'
+def adsApp=System.getenv('KH_ADMOB_APP_ID')?.trim() ?: demoApp
+def adsUnit=System.getenv('KH_ADMOB_REWARDED_ID')?.trim() ?: demoUnit
+if (!(adsApp ==~ /ca-app-pub-[0-9]{16}~[0-9]{10}/) || !(adsUnit ==~ /ca-app-pub-[0-9]{16}\/[0-9]{10}/) ||
+    adsApp.take(27) != adsUnit.take(27) || ((adsApp == demoApp) != (adsUnit == demoUnit))) {
+ throw new GradleException('Configure both AdMob IDs from one publisher or leave both empty for demo ads')
+}
 android {
  namespace 'tr.com.keyboardheroes.tablet'
  compileSdk 36
@@ -23,6 +31,9 @@ android {
   targetSdk 36
   versionCode = Integer.parseInt(System.getenv('KH_ANDROID_VERSION_CODE') ?: '40')
   versionName = System.getenv('KH_ANDROID_VERSION_NAME') ?: '4.65.0'
+  manifestPlaceholders = [khAdsApp: adsApp]
+  buildConfigField 'String','KH_REWARD_UNIT','"'+adsUnit+'"'
+  buildConfigField 'boolean','KH_DEMO_ADS',String.valueOf(adsUnit == demoUnit)
  }
  buildFeatures { buildConfig true }
  signingConfigs {
@@ -58,7 +69,9 @@ android {
 }
 
 dependencies {
+ implementation 'com.google.android.gms:play-services-ads:25.6.0'
+ implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
  implementation 'com.android.billingclient:billing:9.2.1'
- // Billing asks for fragment 1.1.0, which Google Play reports as outdated.
+ // Billing and ads ask for fragment 1.1.0, which Google Play reports as outdated.
  implementation 'androidx.fragment:fragment:1.9.2'
 }

@@ -59,6 +59,7 @@ expect retry-recovers 'KEYBOARD HEROES'
 page >/dev/null
 ask() { node --experimental-websocket "$(dirname "$0")/google-check.cjs" "$1"; }
 ask 'typeof KeyboardHeroesAndroid.googleSignIn==="function"&&(window.khGoogle={receive:a=>window.answer=a},true)'
+ask 'KeyboardHeroesAndroid.hasRewards()===true&&KeyboardHeroesAndroid.hasStore()===true'
 back() { adb shell "am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'tr.com.keyboardheroes.tablet:/google?$1'"; }
 back 'code=test-1.x'
 ask 'window.answer?.code==="test-1.x"'
