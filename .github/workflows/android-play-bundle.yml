@@ -72,7 +72,7 @@ jobs:
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           trap 'code=$?; if [ $code -ne 0 ]; then df -h /; tail -40 emulator.log; adb devices; fi' EXIT
-          echo no | avdmanager create avd -n play -k "system-images;android-36;google_apis;x86_64" -d pixel_7 >/dev/null
+          echo no | avdmanager create avd -n play -k "system-images;android-36;google_apis;x86_64" -d pixel_3a >/dev/null
           (emulator -avd play -no-window -no-audio -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1 -gpu swiftshader_indirect > emulator.log 2>&1 &)
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           apk=android/app/build/outputs/apk/shrunk/app-shrunk.apk
