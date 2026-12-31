@@ -7,15 +7,19 @@ import android.app.AlertDialog;
 import android.app.ApplicationExitInfo;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.Point;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -39,7 +43,6 @@ public final class MainActivity extends Activity {
     private static final String APP_VERSION = BuildConfig.VERSION_NAME;
     private static final String LAUNCHER = BASE + "/android-launcher";
     private WebView browser;
-    private UpdateChannel updates;
     private Store store;
     private View root;
     private View status;
@@ -56,8 +59,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(18, 23, 39));
-        getWindow().setNavigationBarColor(Color.rgb(18, 23, 39));
+        turnForScreen();
         setContentView(R.layout.activity_main);
         root = findViewById(R.id.root);
         status = findViewById(R.id.status);
@@ -95,13 +97,12 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setUserAgentString(settings.getUserAgentString()
-                + " KeyboardHeroesAndroid/" + APP_VERSION + UpdateChannel.USER_AGENT);
+                + " KeyboardHeroesAndroid/" + APP_VERSION + " KeyboardHeroesPlay/" + APP_VERSION);
         if (Build.VERSION.SDK_INT >= 26) settings.setSafeBrowsingEnabled(true);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(browser, false);
         browser.addJavascriptInterface(new Commands(), "KeyboardHeroesAndroid");
         browser.setWebChromeClient(new WebChromeClient());
-        updates = new UpdateChannel(this, browser);
         store = new Store(this, this::tellStore);
         browser.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -122,7 +123,7 @@ public final class MainActivity extends Activity {
                 if ("/play".equals(path)) {
                     inGame = true;
                     inCombat = false;
-                    // The manifest keeps the whole app in landscape. Menus keep the
+                    // Menus keep the
                     // system bars so the keyboard can resize them; combat hides them.
                     applyImmersive(false);
                 } else if ("/android-launcher".equals(path) || "/android-launcher.html".equals(path)) {
@@ -130,7 +131,6 @@ public final class MainActivity extends Activity {
                     inCombat = false;
                     applyImmersive(false);
                     launcherReady();
-                    updates.check(false);
                 }
             }
             // Android ends the whole app when this is not handled. Page memory is
@@ -196,7 +196,6 @@ public final class MainActivity extends Activity {
     private void restartAfterRendererLoss(WebView view, boolean crashed) {
         if (view != browser) return;
         // A dead WebView may only be removed and destroyed.
-        updates.close();
         browser = null;
         if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
         view.destroy();
@@ -248,22 +247,9 @@ public final class MainActivity extends Activity {
 
     private void launcherReady() {
         if (browser == null) return;
-        if (!UpdateChannel.SELF_UPDATING) {
-            browser.evaluateJavascript("(function(){if(window.khLauncher){"
-                    + "window.khLauncher.setNativeVersion('" + APP_VERSION + "');"
-                    + "window.khLauncher.setUpdate('ready',100);}})()", null);
-            return;
-        }
-        browser.evaluateJavascript("(function(){"
-                + "if(window.khLauncher){window.khLauncher.setNativeVersion('"+APP_VERSION+"');"
-                + "window.khLauncher.setUpdate('ready',100);}"
-                + "var strip=document.querySelector('.update-strip');"
-                + "if(strip&&!document.getElementById('kh-native-update-check')){"
-                + "var btn=document.createElement('button');btn.id='kh-native-update-check';"
-                + "btn.type='button';btn.className='pill';btn.textContent='GÜNCELLEMELERİ KONTROL ET';"
-                + "btn.onclick=function(){window.KeyboardHeroesAndroid.postMessage('launcher-check-update')};"
-                + "strip.appendChild(btn);}"
-                + "})()", null);
+        browser.evaluateJavascript("(function(){if(window.khLauncher){"
+                + "window.khLauncher.setNativeVersion('" + APP_VERSION + "');"
+                + "window.khLauncher.setUpdate('ready',100);}})()", null);
     }
 
     /** The screen stays on in a fight. The game draws about 60 frames, so a faster display only costs battery. */
@@ -281,14 +267,54 @@ public final class MainActivity extends Activity {
     private void applyImmersive(boolean enabled) {
         keepCombatSmooth(enabled);
         root.requestApplyInsets();
-        if (enabled) {
-            getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController bars = getWindow().getInsetsController();
+            if (bars == null) return;
+            if (enabled) {
+                bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                bars.hide(WindowInsets.Type.systemBars());
+            } else {
+                bars.show(WindowInsets.Type.systemBars());
+            }
         } else {
-            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+            hideBarsBeforeAndroid11(enabled);
         }
+    }
+
+    /** Android 8 to 10 know no other way to hide the system bars. */
+    @SuppressWarnings("deprecation")
+    private void hideBarsBeforeAndroid11(boolean hide) {
+        getWindow().getDecorView().setSystemUiVisibility(hide
+                ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                : View.SYSTEM_UI_FLAG_VISIBLE);
+    }
+
+    /**
+     * Phones play sideways. Tablets, unfolded foldables and desktop windows turn and
+     * resize freely, so the manifest holds no orientation. The whole display counts, not
+     * the window: a small window on a tablet must not turn the tablet.
+     */
+    private void turnForScreen() {
+        int shortSide;
+        if (Build.VERSION.SDK_INT >= 30) {
+            Rect display = getWindowManager().getMaximumWindowMetrics().getBounds();
+            shortSide = Math.min(display.width(), display.height());
+        } else {
+            shortSide = shortSideBeforeAndroid11();
+        }
+        boolean phone = shortSide < 600 * getResources().getDisplayMetrics().density;
+        int wanted = phone ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+        if (getRequestedOrientation() != wanted) setRequestedOrientation(wanted);
+    }
+
+    @SuppressWarnings("deprecation")
+    private int shortSideBeforeAndroid11() {
+        Point display = new Point();
+        getWindowManager().getDefaultDisplay().getRealSize(display);
+        return Math.min(display.x, display.y);
     }
 
     private void openLauncher() {
@@ -362,8 +388,6 @@ public final class MainActivity extends Activity {
                 String path = Uri.parse(browser.getUrl()).getPath();
                 if ("launcher-ready".equals(value) || "launcher-retry".equals(value)) {
                     if ("/android-launcher".equals(path)) launcherReady();
-                } else if ("launcher-check-update".equals(value)) {
-                    if ("/android-launcher".equals(path)) updates.check(true);
                 } else if ("launcher-play".equals(value)) {
                     if ("/android-launcher".equals(path)) launchGame();
                 } else if ("game-landscape".equals(value)) {
@@ -434,6 +458,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        turnForScreen(); // Folding or unfolding changes the display under the open app.
         applyImmersive(inCombat);
     }
     @Override protected void onSaveInstanceState(Bundle bundle) {
@@ -442,11 +467,9 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
-        if (updates != null) updates.onResume();
         if (store != null) store.onResume();
     }
     @Override protected void onDestroy() {
-        if (updates != null) updates.close();
         if (store != null) store.close();
         store = null;
         if (browser != null) {

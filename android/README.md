@@ -1,15 +1,12 @@
 # Keyboard Heroes — Android phone & tablet (beta)
 
-## Two versions from one source
+## One version, on Google Play only
 
-| Version | Where it goes | Updates |
-| --- | --- | --- |
-| `play` | Google Play, as an App Bundle (`:app:bundlePlayRelease`) | Google Play only |
-| `site` | keyboardheroes.com.tr, as an APK (`:app:assembleSiteRelease`) | Built-in updater (`src/site`) |
+The website no longer offers an APK (since 2026-12-31). The last one, 4.51.0, keeps working because the game itself comes from the server, but it gets no new app version. It is signed with another key than the Google Play version, so a player who has it must **uninstall it once** before installing from Google Play. Accounts and progress are on the server and stay.
 
-Both use the same package name. Google Play rejects apps that update themselves, so the updater and its `REQUEST_INSTALL_PACKAGES` permission live only in `src/site`.
-A Play bundle comes from **Actions → Android Google Play Bundle → Run workflow**; give each one a version code higher than every website and Play version before it.
+A bundle comes from **Actions → Android Google Play Bundle → Run workflow** on `main`; give each one a version code higher than every one before it (30 was the last before 4.65.0).
 
+Phones play sideways. Displays with a short side of 600 dp or more turn and resize freely (`turnForScreen`), so the manifest holds no orientation. `layout-smoke.sh` checks both, and the workflow refuses window calls that Android 15 retired.
 
 Independent **Android Studio / Gradle** source project. Gameplay stays on the official Keyboard Heroes HTTPS server; the APK is a secure Android WebView container, **not** an offline reimplementation or a Windows EXE conversion.
 
@@ -18,8 +15,8 @@ Independent **Android Studio / Gradle** source project. Gameplay stays on the of
 - Touch joystick, tap-to-aim canvas, virtual Q/W/E/R and potion controls are provided by `android-controls.js` on the web server.
 - Only HTTPS keyboardheroes.com.tr is loaded internally; external links open the system browser.
 - JS bridge accepts an allowlisted set of launcher commands; no file access or cleartext networking.
-- Run locally: open this directory in Android Studio and build `app:assembleSiteDebug`.
-- CI: `.github/workflows/android-tablet-apk.yml` publishes an **installable debug-signed beta** artifact under `android-v0.6.3-beta`. Production signing and release-key setup: [`android/SIGNING.md`](SIGNING.md).
+- Run locally: open this directory in Android Studio and build `app:assembleDebug`.
+- CI: `.github/workflows/android-tablet-apk.yml` checks a debug build on Android 14. Production signing and release-key setup: [`android/SIGNING.md`](SIGNING.md).
 
 **Important:** Android debug signing keys are not appropriate for a production release. For store distribution and seamless future APK upgrades, configure a persistent private release keystore in encrypted CI secrets, switch to `assembleRelease` with that keystore, and increment `versionCode`. Different debug signing keys prevent direct installation over an older APK. APK install may require Android's 'Install unknown apps' permission.
 

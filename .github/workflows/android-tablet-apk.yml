@@ -6,7 +6,7 @@ permissions:
 jobs:
   debug-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -26,15 +26,15 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Build developer-only debug package
-        run: gradle --no-daemon --project-dir android :app:assembleSiteDebug
+        run: gradle --no-daemon --project-dir android :app:assembleDebug
       - name: Validate debug artifact without publishing
         shell: bash
         run: |
           set -euo pipefail
-          file="android/app/build/outputs/apk/site/debug/app-site-debug.apk"
+          file="android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$file"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --min-sdk-version 26 "$file"
-      - name: Lose the game page on an emulator and check that the app survives
+      - name: Check a lost page and every screen shape on Android 14
         shell: bash
         run: |
           set -euo pipefail
@@ -45,7 +45,8 @@ jobs:
           echo no | avdmanager create avd -n crash -k "system-images;android-34;google_apis;x86_64" -d pixel_7 >/dev/null
           (emulator -avd crash -no-window -no-audio -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1 -gpu swiftshader_indirect > emulator.log 2>&1 &)
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-          bash android/crash-smoke.sh android/app/build/outputs/apk/site/debug/app-site-debug.apk
+          bash android/crash-smoke.sh android/app/build/outputs/apk/debug/app-debug.apk
+          bash android/layout-smoke.sh android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -55,4 +56,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: KeyboardHeroes-Android-Debug-QA-ONLY
-          path: android/app/build/outputs/apk/site/debug/app-site-debug.apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
