@@ -1,6 +1,6 @@
 name: Android Google Play Bundle
 # Pull requests build and check the Play version without any signing key.
-# The signed bundle is produced only when started by hand, and is never sent to Google.
+# The signed bundle is produced on the dedicated test branch or by hand, and is never sent to Google.
 on:
   push:
     branches: ['codex/kh-465-rewarded-play']
@@ -83,7 +83,7 @@ jobs:
             android/app/build/reports/lint-results-playDebug.html
             android/app/build/outputs/apk/play/debug/app-play-debug.apk
   bundle:
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/codex/kh-465-rewarded-play')
+    if: (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/kh-465-rewarded-play')) || (github.event_name == 'push' && github.ref == 'refs/heads/codex/kh-465-rewarded-play')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -107,6 +107,10 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$KH_ANDROID_VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$KH_ANDROID_VERSION_CODE" =~ ^[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && ( -z "$KH_ADMOB_APP_ID" || -z "$KH_ADMOB_REWARDED_ID" || "$KH_ADMOB_APP_ID" == ca-app-pub-3940256099942544* ) ]]; then
+            echo "::error::For a manual production bundle set both AdMob Actions variables first."
+            exit 1
+          fi
           if [ -z "$KH_KEYSTORE_B64" ] || [ -z "$KH_ANDROID_KEYSTORE_PASSWORD" ]; then
             echo "::error::The signing key and password must exist as repository Actions secrets."
             exit 1
