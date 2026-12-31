@@ -1,6 +1,6 @@
 'use strict';
 // Asks the page of a debuggable build (devtools on port 9222) how much of the display it
-// gets. Usage: layout-check.cjs menu|combat phone|old-phone|tablet
+// gets. Usage: layout-check.cjs menu|combat phone|tablet
 const [state,device]=process.argv.slice(2);
 const page=`(async()=>{
  const combat=${state==='combat'};
@@ -34,11 +34,10 @@ async function connect(){
  if(!seen)fail('no answer from the page');
  const full=near(seen.width,seen.screenWidth)&&near(seen.height,seen.screenHeight);
  if(state==='combat'){
-  // Up to Android 14 the system itself keeps a sideways window beside the camera hole.
-  if(device==='old-phone'?!near(seen.height,seen.screenHeight):!full)fail('a fight must fill the display');
-  if(device==='phone'&&!(seen.safe[1]>10||seen.safe[3]>10))fail('the page does not learn where the camera hole is');
+  if(!near(seen.height,seen.screenHeight))fail('a fight must cover the system bars');
+  if(device==='phone'?seen.screenWidth-seen.width<10:!full)fail(device==='phone'?'the fight reaches under the camera hole':'a fight must fill the display');
  }else{
   if(full)fail('menus must stay clear of the system bars');
-  if(seen.safe.some(v=>v>0))fail('menus are padded twice');
  }
+ if(seen.safe.some(v=>v>0))fail('the page is padded twice');
 })().catch(error=>{console.error(error.message);process.exit(1);});

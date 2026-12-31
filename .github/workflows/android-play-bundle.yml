@@ -83,6 +83,7 @@ jobs:
       - name: Small pictures in the log, for reviewers who cannot open artifacts
         if: always()
         run: |
+          command -v convert >/dev/null || { sudo apt-get update -qq; sudo apt-get install -qq -y imagemagick >/dev/null; }
           for f in screens/{phone,tablet,unfolded}*.png screens/*-failed.png; do
             [ -s "$f" ] || continue
             echo "PICTURE $(basename "$f") $(convert "$f" -resize 640x640 -quality 60 jpg:- | base64 -w0)"

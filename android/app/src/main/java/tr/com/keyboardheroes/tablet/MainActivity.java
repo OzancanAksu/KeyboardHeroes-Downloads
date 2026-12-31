@@ -171,11 +171,12 @@ public final class MainActivity extends Activity {
     private void keepClearOfSystemBars() {
         if (Build.VERSION.SDK_INT < 35) return;
         root.setOnApplyWindowInsetsListener((view, insets) -> {
-            // Combat is full screen and its controls already follow the CSS safe area.
-            Insets bars = inCombat ? Insets.NONE : insets.getInsets(WindowInsets.Type.systemBars()
-                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            // A fight covers the bars, but never the camera hole: a WebView does not reliably
+            // tell the page where that is, and a button under it could not be pressed.
+            Insets bars = insets.getInsets(inCombat ? WindowInsets.Type.displayCutout()
+                    : WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return inCombat ? insets : WindowInsets.CONSUMED;
+            return WindowInsets.CONSUMED;
         });
     }
 
