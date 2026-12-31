@@ -4,7 +4,7 @@
 
 The website no longer offers an APK (since 2026-12-31). The last one, 4.51.0, keeps working because the game itself comes from the server, but it gets no new app version. It is signed with another key than the Google Play version, so a player who has it must **uninstall it once** before installing from Google Play. Accounts and progress are on the server and stay.
 
-A bundle comes from **Actions → Android Google Play Bundle → Run workflow** on `main`; give each one a version code higher than every one before it (30 was the last before 4.65.0).
+A bundle comes from **Actions → Android Google Play Bundle → Run workflow** on `main`; give each one a version code higher than every one before it (30 was the last one built here before 4.65.0, which is 40 to leave room for bundles built elsewhere).
 
 Phones play sideways. Displays with a short side of 600 dp or more turn and resize freely (`turnForScreen`), so the manifest holds no orientation. `layout-smoke.sh` checks both, and the workflow refuses window calls that Android 15 retired.
 

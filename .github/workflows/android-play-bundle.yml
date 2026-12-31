@@ -50,7 +50,7 @@ jobs:
           if grep -F REQUEST_INSTALL_PACKAGES play.txt; then echo "::error::The app must not install packages."; exit 1; fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
           if grep -E 'screenOrientation|maxAspectRatio|minAspectRatio' manifest.txt; then echo "::error::The manifest must not limit orientation or shape."; exit 1; fi
-          gradle --no-daemon -q --project-dir android :app:dependencies --configuration releaseRuntimeClasspath > dependencies.txt
+          gradle --no-daemon -q --project-dir android :app:dependencies --configuration shrunkRuntimeClasspath > dependencies.txt
           grep -E 'androidx\.(fragment:fragment|activity:activity|core:core):|kotlin-stdlib' dependencies.txt | sort -u
           if grep -E 'androidx\.fragment:fragment:1\.[01]\.[0-9]+( \(\*\))?$' dependencies.txt; then echo "::error::Outdated fragment library."; exit 1; fi
           # Window calls that Android 15 retired, in the app or in any library.
