@@ -1,6 +1,6 @@
 'use strict';
 // Asks the page of a debuggable build (devtools on port 9222) how much of the display it
-// gets. Usage: layout-check.cjs menu|combat phone|tablet
+// gets. Usage: layout-check.cjs menu|combat phone|phone-no-hole|tablet
 const [state,device]=process.argv.slice(2);
 const page=`(async()=>{
  const combat=${state==='combat'};
@@ -12,7 +12,7 @@ const page=`(async()=>{
  history.replaceState(null,'','/support');
  let probe=document.getElementById('kh-probe');
  if(!probe){probe=document.createElement('div');probe.id='kh-probe';document.body.append(probe);}
- probe.style.cssText='position:fixed;z-index:99999;pointer-events:none;border:3px solid #0f0;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px)';
+ probe.style.cssText='position:fixed;z-index:99999;pointer-events:none;border:3px solid #0f0;top:0;right:0;bottom:0;left:0;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px)';
  const box=probe.getBoundingClientRect(),n=Math.round;
  return {width:innerWidth,height:innerHeight,screenWidth:screen.width,screenHeight:screen.height,browser:/Chrome\\/([0-9]+)/.exec(navigator.userAgent)[1],
   safe:[n(box.top),n(innerWidth-box.right),n(innerHeight-box.bottom),n(box.left)]};

@@ -41,6 +41,8 @@ test -n "$fresh" && test "$fresh" != "$renderer"
 # The new page's title counts too: Android does not always describe the inside of a second
 # WebView to uiautomator. The title is there only once the page itself has loaded.
 expect page-lost-launcher-back 'KEYBOARD HEROES|text="Keyboard Heroes — Android'
+# Only Android 11 and later tell an app why it closed.
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 30 ]; then echo 'SKIP native-crash-explained'; exit 0; fi
 # A native crash cannot be caught. The next start explains it once.
 adb shell kill -SEGV "$after"
 sleep 4
