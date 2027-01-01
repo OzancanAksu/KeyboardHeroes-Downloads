@@ -51,6 +51,7 @@ jobs:
           echo no | avdmanager create avd -n crash -k "system-images;android-${{ inputs.api }};google_apis;x86_64" -d pixel_3a >/dev/null
           (emulator -avd crash -no-window -no-audio -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1 -gpu swiftshader_indirect > emulator.log 2>&1 &)
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          bash android/ads-smoke.sh android/app/build/outputs/apk/debug/app-debug.apk
           bash android/crash-smoke.sh android/app/build/outputs/apk/debug/app-debug.apk
           bash android/layout-smoke.sh android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
