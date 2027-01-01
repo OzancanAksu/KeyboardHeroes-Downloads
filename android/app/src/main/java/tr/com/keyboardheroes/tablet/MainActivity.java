@@ -51,6 +51,8 @@ public final class MainActivity extends Activity {
     private boolean loadFailed;
     private boolean inGame;
     private boolean inCombat;
+    private boolean pageKeepsClear;
+    private volatile String edges = "0,0,0,0";
     private String googleAnswer;
 
     private static boolean isTrusted(Uri uri) {
@@ -108,6 +110,9 @@ public final class MainActivity extends Activity {
         store = new Store(this, this::tellStore);
         rewardAds = new RewardAds(this, this::tellAds, () -> foreground && !inCombat && onGamePage());
         browser.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                setPageKeepsClear(false);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (isTrusted(uri)) return false;
@@ -123,11 +128,13 @@ public final class MainActivity extends Activity {
                 status.setVisibility(View.GONE);
                 String path = uri.getPath();
                 deliverGoogleAnswer();
+                // Settles the order if the page asked before its start was reported here.
+                view.evaluateJavascript("!!window.khEdges", answer -> {
+                    if (!isFinishing() && !isDestroyed()) setPageKeepsClear("true".equals(answer));
+                });
                 if ("/play".equals(path)) {
                     inGame = true;
                     inCombat = false;
-                    // Menus keep the
-                    // system bars so the keyboard can resize them; combat hides them.
                     applyImmersive(false);
                 } else if ("/android-launcher".equals(path) || "/android-launcher.html".equals(path)) {
                     inGame = false;
@@ -167,20 +174,43 @@ public final class MainActivity extends Activity {
         }
     }
 
-    /** Apps targeting Android 15+ draw behind the system bars; keep menus and the keyboard clear. */
+    /**
+     * Android 15 and later draw the app over the whole display. The picture may reach under a camera
+     * hole beside it when the page asked for its width and keeps its own buttons clear (Commands.edges);
+     * every other page stays beside the hole. Bars that the system does not let us hide, and the
+     * keyboard, always keep their room.
+     */
     private void keepClearOfSystemBars() {
         if (Build.VERSION.SDK_INT < 35) return;
         root.setOnApplyWindowInsetsListener((view, insets) -> {
-            // A fight covers the bars, but never the camera hole: a WebView does not reliably
-            // tell the page where that is, and a button under it could not be pressed.
-            Insets bars = insets.getInsets(inCombat ? WindowInsets.Type.displayCutout()
-                    : WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            Insets hole = insets.getInsets(WindowInsets.Type.displayCutout());
+            Insets bars = insets.getInsets(inCombat ? WindowInsets.Type.systemBars()
+                    : WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+            boolean wide = pageKeepsClear;
+            view.setPadding(wide ? bars.left : Math.max(bars.left, hole.left), Math.max(bars.top, hole.top),
+                    wide ? bars.right : Math.max(bars.right, hole.right), Math.max(bars.bottom, hole.bottom));
+            float density = getResources().getDisplayMetrics().density;
+            tellEdges(Math.round(Math.max(0, hole.left - bars.left) / density) + ",0,"
+                    + Math.round(Math.max(0, hole.right - bars.right) / density) + ",0");
             // Zeroed, not consumed: a WebView (139 and later) that is told nothing keeps the old
             // keyboard and bar sizes, and the page can then be dragged up over an empty area.
             int all = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime();
-            return new WindowInsets.Builder(insets).setInsets(all, Insets.NONE).build();
+            // The cutout is a value of its own: left in, the browser reports the hole to pages beside it too.
+            return new WindowInsets.Builder(insets).setInsets(all, Insets.NONE).setDisplayCutout(null).build();
         });
+    }
+
+    private void tellEdges(String now) {
+        if (now.equals(edges)) return;
+        edges = now;
+        if (pageKeepsClear && browser != null)
+            browser.evaluateJavascript("window.khEdges&&window.khEdges('" + now + "')", null);
+    }
+
+    private void setPageKeepsClear(boolean clear) {
+        if (pageKeepsClear == clear) return;
+        pageKeepsClear = clear;
+        root.requestApplyInsets();
     }
 
     private void showStatus(boolean offline) {
@@ -277,13 +307,11 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController bars = getWindow().getInsetsController();
             if (bars == null) return;
-            if (enabled) {
-                bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-                bars.hide(WindowInsets.Type.systemBars());
-            } else {
-                bars.show(WindowInsets.Type.systemBars());
-            }
+            // The whole game fills the display; a swipe from the edge shows the bars for a moment.
+            bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            bars.hide(WindowInsets.Type.systemBars());
         } else {
+            // There the keyboard would cover the menus without the bars.
             hideBarsBeforeAndroid11(enabled);
         }
     }
@@ -368,6 +396,15 @@ public final class MainActivity extends Activity {
     }
 
     private final class Commands {
+        /** How far a camera hole reaches into the picture: left,top,right,bottom in CSS pixels. */
+        @JavascriptInterface public String edges() {
+            if (Build.VERSION.SDK_INT < 35) return "";
+            runOnUiThread(() -> {
+                if (browser != null && browser.getUrl() != null && isTrusted(Uri.parse(browser.getUrl())))
+                    setPageKeepsClear(true);
+            });
+            return edges;
+        }
         @JavascriptInterface public void googleSignIn(String challenge, String language) {
             if (challenge == null || !challenge.matches("[A-Za-z0-9_-]{43}")
                     || language == null || !language.matches("tr|en|de")) return;
@@ -479,6 +516,11 @@ public final class MainActivity extends Activity {
         super.onConfigurationChanged(newConfig);
         turnForScreen(); // Folding or unfolding changes the display under the open app.
         applyImmersive(inCombat);
+    }
+    /** Dialogs, ads and other apps can leave the bars on the screen. */
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && root != null) applyImmersive(inCombat);
     }
     @Override protected void onSaveInstanceState(Bundle bundle) {
         if (browser != null) browser.saveState(bundle);
