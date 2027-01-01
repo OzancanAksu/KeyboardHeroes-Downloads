@@ -36,14 +36,15 @@ start() {
   done
   shot start-failed; echo 'FAIL the launcher did not open'; exit 1
 }
-check() { node --experimental-websocket "$here/layout-check.cjs" "$1" "$2"; shot "$3"; }
+check() { node --experimental-websocket "$here/layout-check.cjs" "$1" "$2" "$api"; shot "$3"; }
 
 adb install -r "$1" >/dev/null
 for _ in $(seq 1 30); do adb shell ping -c 1 -W 2 keyboardheroes.com.tr 2>&1 | grep -q '^PING' && break; sleep 2; done
 
+api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 # Android 8 knows no camera holes at all.
 phone=phone
-if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 28 ]; then phone=phone-no-hole; else adb shell cmd overlay enable "$hole"; sleep 5; fi
+if [ "$api" -lt 28 ]; then phone=phone-no-hole; else adb shell cmd overlay enable "$hole"; sleep 5; fi
 start
 must_show 2 'phone plays sideways'
 check menu $phone phone-menu
