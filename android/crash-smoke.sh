@@ -17,6 +17,8 @@ expect() {
   adb logcat -d | grep -iE 'AndroidRuntime|chromium|keyboardheroes|ActivityManager: (Process|Killing)' | tail -50 || true
   exit 1
 }
+# Android explains full screen once per device, over the app; the checks need it out of the way.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb install -r "$1"
 # The emulator's network comes up a little after the system.
 for _ in $(seq 1 30); do adb shell ping -c 1 -W 2 keyboardheroes.com.tr 2>&1 | grep -q '^PING' && break; sleep 2; done
