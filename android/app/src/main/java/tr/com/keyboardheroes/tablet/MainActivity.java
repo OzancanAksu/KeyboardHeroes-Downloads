@@ -176,7 +176,10 @@ public final class MainActivity extends Activity {
             Insets bars = insets.getInsets(inCombat ? WindowInsets.Type.displayCutout()
                     : WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return WindowInsets.CONSUMED;
+            // Zeroed, not consumed: a WebView (139 and later) that is told nothing keeps the old
+            // keyboard and bar sizes, and the page can then be dragged up over an empty area.
+            int all = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime();
+            return new WindowInsets.Builder(insets).setInsets(all, Insets.NONE).build();
         });
     }
 
