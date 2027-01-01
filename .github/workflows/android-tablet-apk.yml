@@ -7,6 +7,10 @@ on:
         type: choice
         options: ['34', '29', '26']
         default: '34'
+      ads_only:
+        description: 'Only check that a test ad loads and opens'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -52,6 +56,7 @@ jobs:
           (emulator -avd crash -no-window -no-audio -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1 -gpu swiftshader_indirect > emulator.log 2>&1 &)
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           bash android/ads-smoke.sh android/app/build/outputs/apk/debug/app-debug.apk
+          if [ "${{ inputs.ads_only }}" = true ]; then exit 0; fi
           bash android/crash-smoke.sh android/app/build/outputs/apk/debug/app-debug.apk
           bash android/layout-smoke.sh android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4

@@ -20,7 +20,7 @@ sleep 4
 ok=0
 node --experimental-websocket "$(dirname "$0")/ads-check.cjs" || ok=1
 adb exec-out screencap -p > screens/test-ad.png
-adb logcat -d | grep -iE 'UserMessagingPlatform|[ /]Ads *[:(]' | tail -40 || true
+[ $ok = 0 ] || adb logcat -d --pid="$(adb shell pidof "$app" | tr -d '\r')" | cut -c1-260 | tail -150 || true
 [ $ok = 0 ] || exit 1
 adb shell dumpsys activity activities | grep -q 'com.google.android.gms.ads.AdActivity' || { echo 'FAIL the ad did not open'; exit 1; }
 echo 'PASS a test ad loads and opens'

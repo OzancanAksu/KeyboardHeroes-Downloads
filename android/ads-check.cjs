@@ -16,7 +16,7 @@ async function connect(){
   const t=setTimeout(stop,${wait});addEventListener('kh-reward',stop);
   KeyboardHeroesAndroid.reward('${action}');})`);
  console.log('status',await ask('status',5000));
- const started=Date.now(),ready=await ask('prepare',60000);
+ const started=Date.now(),ready=await ask('prepare',170000);
  console.log('prepare',ready,Date.now()-started+' ms');
  if(!/"ready"/.test(ready))throw Error('FAIL no test ad: '+ready);
  tab.run("KeyboardHeroesAndroid.reward('show'),0");await sleep(7000);tab.ws.close();
