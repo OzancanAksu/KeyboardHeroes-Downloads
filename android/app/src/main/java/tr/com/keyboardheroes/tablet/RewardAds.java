@@ -7,7 +7,8 @@ import com.google.android.gms.ads.rewarded.*;
 import com.google.android.ump.*;
 import java.util.function.BooleanSupplier;
 
-// Nothing of monetary value is stored in the page. This reward changes the local menu only.
+// The game server draws and keeps the prize. The ticket names the draw, so that Google can
+// tell the server which one an ad was watched for. Without a ticket the menu theme is the reward.
 final class RewardAds {
     static final boolean ENABLED = true;
     interface Reply { void send(String state, long until, boolean demo); }
@@ -20,6 +21,7 @@ final class RewardAds {
     private boolean showing, closed, busy, initialized;
     private long readyAt;
     private int epoch;
+    private String ticket;
 
     RewardAds(MainActivity owner, Reply reply, BooleanSupplier eligible) {
         this.owner = owner;
@@ -38,6 +40,12 @@ final class RewardAds {
         busy = false;
         send("unavailable");
     }
+    void prepare(String forTicket) {
+        if (closed || showing) return;
+        epoch++; loaded = null; busy = false;
+        ticket = forTicket;
+        begin();
+    }
     void command(String action) {
         if (closed) return;
         if ("status".equals(action)) { send("status"); return; }
@@ -52,7 +60,12 @@ final class RewardAds {
         }
         if ("show".equals(action)) { show(); return; }
         if (!"prepare".equals(action) || busy || loaded != null) return;
-        if (prefs.getLong("until", 0) > System.currentTimeMillis()) { send("status"); return; }
+        ticket = null;
+        begin();
+    }
+    private void begin() {
+        if (!eligible.getAsBoolean()) { stop(epoch); return; }
+        if (ticket == null && prefs.getLong("until", 0) > System.currentTimeMillis()) { send("status"); return; }
         final int id = ++epoch;
         busy = true;
         // Restrictive treatment for the whole audience. Do not infer age from a game account.
@@ -82,6 +95,8 @@ final class RewardAds {
             @Override public void onAdFailedToLoad(LoadAdError error) { stop(id); }
             @Override public void onAdLoaded(RewardedAd ad) {
                 if (!current(id) || !eligible.getAsBoolean()) { stop(id); return; }
+                if (ticket != null) ad.setServerSideVerificationOptions(
+                    new ServerSideVerificationOptions.Builder().setCustomData(ticket).build());
                 loaded = ad;
                 busy = false;
                 readyAt = SystemClock.elapsedRealtime();
@@ -96,13 +111,14 @@ final class RewardAds {
         RewardedAd ad = loaded;
         loaded = null;
         showing = true;
+        final boolean themed = ticket == null;
         ad.setFullScreenContentCallback(new FullScreenContentCallback() {
             @Override public void onAdDismissedFullScreenContent() { showing = false; send("closed"); }
             @Override public void onAdFailedToShowFullScreenContent(AdError error) { showing = false; send("unavailable"); }
         });
         ad.show(owner, reward -> {
             long now = System.currentTimeMillis();
-            if (prefs.getLong("until", 0) <= now) prefs.edit().putLong("until", now + 3600000L).apply();
+            if (themed && prefs.getLong("until", 0) <= now) prefs.edit().putLong("until", now + 3600000L).apply();
             send("earned");
         });
     }
