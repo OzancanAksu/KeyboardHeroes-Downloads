@@ -426,6 +426,13 @@ public final class MainActivity extends Activity {
                 if (rewardAds != null && onGamePage() && (!inCombat || "cancel".equals(action))) rewardAds.command(action);
             });
         }
+        /** The same ad for a draw of the game server, named by its ticket. */
+        @JavascriptInterface public void rewardFor(String ticket) {
+            if (ticket == null || !ticket.matches("[A-Za-z0-9_-]{16,64}")) return;
+            runOnUiThread(() -> {
+                if (rewardAds != null && onGamePage() && !inCombat) rewardAds.prepare(ticket);
+            });
+        }
         @JavascriptInterface public boolean hasStore() { return Store.AVAILABLE; }
         @JavascriptInterface public void store(String message) {
             if (message == null || message.length() > 4000) return;

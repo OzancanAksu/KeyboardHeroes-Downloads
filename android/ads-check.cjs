@@ -14,10 +14,10 @@ async function connect(){
   history.replaceState(null,'','/play');
   const stop=e=>{clearTimeout(t);removeEventListener('kh-reward',stop);done(e?JSON.stringify(e.detail):'no answer');};
   const t=setTimeout(stop,${wait});addEventListener('kh-reward',stop);
-  KeyboardHeroesAndroid.reward('${action}');})`);
+  ${action==='ticket'?"KeyboardHeroesAndroid.rewardFor('emulator-check-0001')":`KeyboardHeroesAndroid.reward('${action}')`};})`);
  console.log('status',await ask('status',5000));
- const started=Date.now(),ready=await ask('prepare',170000);
- console.log('prepare',ready,Date.now()-started+' ms');
+ const started=Date.now(),ready=await ask('ticket',170000);
+ console.log('ticket',ready,Date.now()-started+' ms');
  if(!/"ready"/.test(ready))throw Error('FAIL no test ad: '+ready);
  tab.run("KeyboardHeroesAndroid.reward('show'),0");await sleep(7000);tab.ws.close();
 })().catch(error=>{console.error(error.message);process.exit(1);});
